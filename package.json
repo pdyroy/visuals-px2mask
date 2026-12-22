@@ -2,7 +2,7 @@
   "name": "segmentation-3d",
   "private": true,
   "version": "1.0.0",
-  "description": "Ein 3D-Buch über Bildsegmentierung",
+  "description": "Bildsegmentierung zum Ausschneiden, interaktiv auf Deutsch und Englisch",
   "license": "(MIT AND CC-BY-4.0)",
   "type": "module",
   "scripts": {

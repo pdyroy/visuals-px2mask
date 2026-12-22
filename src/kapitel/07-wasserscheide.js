@@ -26,7 +26,7 @@ export default {
   id: 'wasserscheide', titel: 'Die Wasserscheide',
   text: 'Zwei Kerne berühren sich, die Maske zeigt nur einen Fleck. Man misst für jedes Pixel den Abstand zum Rand und dreht das Ergebnis um: Jede Zelle wird zur *Mulde*. Dann steigt Wasser aus Quellen am Grund. Wo zwei Seen sich treffen, wächst ein Damm, meist an der Einschnürung. Jede Quelle ergibt genau ein Gebiet.',
   formel: '*D*(*p*) = min |*p* − *q*|    *t* = *r* − √(*r*² − *d*² / 4)',
-  formelText: '*D* Abstand von Pixel *p* zum nächsten Hintergrund *q*; *t* Tiefe der Mulden am Sattel für zwei Kreise mit Radius *r* und Mittenabstand *d*',
+  formelText: '*D* Abstand von Pixel *p* zum nächsten Hintergrund *q*; *t* Tiefe der Mulden am Sattel für zwei Kreise mit Radius *r* und Mittenabstand *d*, im Pixelraster weniger',
   begriffe: [
     ['Quelle', 'Startpunkt mit einer Nummer, auch Marker genannt. Jede Quelle wird ein Objekt.'],
     ['Mindesttiefe', 'Eine Mulde bekommt nur dann eine Quelle, wenn sie mindestens *h* tief ist.'],
@@ -38,7 +38,7 @@ export default {
     antworten: [{ t: '10, überzählige Seen fließen zusammen' }, { t: '12, je Quelle eines', richtig: true }, { t: 'Das hängt von der Tiefe der Mulden ab' }],
     warum: '**12, je Quelle eines.** Die Wasserscheide teilt nur auf, sie zählt nicht. Die Zahl der Zellen steckt schon in den Quellen. Die Tiefe der Mulden spielt vorher eine Rolle, wenn man entscheidet, welche Mulde eine Quelle bekommt. Falsche Quellen geben falsche Zellen, egal wie sauber die Linien aussehen.',
   },
-  abb: 'Hinten das Gelände, in der Mitte aufgeschnitten, vorn dieselbe Maske von oben. Radius 10 Pixel. Zieh die Zellen auseinander und hebe das Wasser.',
+  abb: 'Oben das Gelände als Schichten aus Papier, darunter der Schnitt durch beide Zellen. Radius 10 Pixel. Zieh am Wasser und an der Maske.',
   regler: [
     { id: 'd', name: 'Mittenabstand *d*', min: 4, max: 24, schritt: 1, wert: 16, einheit: 'px' },
     { id: 'stand', name: 'Wasserstand', min: 0, max: 100, schritt: 1, wert: 62, einheit: '%' },
@@ -47,21 +47,20 @@ export default {
   ],
   werte: (p) => { const g = rechne(p); return [
     { name: sag('Quellen', 'Sources'), wert: String(g.quellen.length) },
-    { name: sag('Tiefe am Sattel', 'Depth at the saddle'), wert: Number.isFinite(g.tiefe) ? `${fest(g.tiefe, 1)} px` : sag('getrennt', 'separate') },
+    { name: sag('Tiefe der 2. Mulde', 'Second basin depth'), wert: Number.isFinite(g.tiefe) ? `${fest(g.tiefe, 1)} px` : sag('getrennt', 'separate') },
     { name: sag('Überflutet', 'Flooded'), wert: `${fest(100 * nass(p), 0)} %` },
   ]; },
   rechnung: (p) => { const m = rechne(p).tiefe; return [
     p.d >= 2 * R ? sag('*d* ≥ 2*r*: Die Kreise überlappen nicht mehr', '*d* ≥ 2*r*: the circles no longer overlap') : `*t* = 10 − √(100 − ${fest(p.d * p.d / 4, p.d % 2 ? 2 : 0)}) = ${fest(FORMEL(p.d), 1)} px`,
-    Number.isFinite(m) ? `${sag('Im Pixelraster gemessen:', 'Measured on the pixel grid:')} ${fest(m, 1)} px ${m >= p.h ? '≥' : '<'} *h* = ${fest(p.h, 1)} px` : sag('Zwei getrennte Flecken, zwei Quellen', 'Two separate blobs, two sources'),
+    !m ? sag('Im Pixelraster gibt es keine zweite Mulde: eine Quelle', 'On the pixel grid there is no second basin: one source') : Number.isFinite(m) ? `${sag('Im Pixelraster, zweite Mulde:', 'On the pixel grid, second basin:')} ${fest(m, 1)} px ${m >= p.h ? '≥' : '<'} *h* = ${fest(p.h, 1)} px` : sag('Zwei getrennte Flecken, jeder hat mindestens eine Quelle', 'Two separate blobs, each has at least one source'),
   ]; },
   aufgabe: { text: 'Nimm die verrauschte Maske, finde ein *h*, das genau zwei Gebiete liefert, und fülle bis 100 %.', geschafft: (p) => p.maske === 'rauschen' && p.stand >= 99 && p.d < 2 * R && rechne(p).quellen.length === 2, lob: 'Zwei Zellen, zwei Gebiete. Bei zu kleinem *h* zerfallen sie, bei zu großem verschmelzen sie. Einen Wert für alle Bilder gibt es nicht.' },
   demo: [
     { text: 'Der Abstand zum Rand, umgedreht: Jede Zelle wird zur Mulde. Am tiefsten Punkt sitzt die Quelle.', dauer: 6, p: { d: 16, stand: 0, h: 1, maske: 'sauber' } },
     { text: 'Das Wasser steigt. Jeder See trägt die Farbe seiner Quelle. Am Sattel treffen sie sich, dort steht der Damm.', dauer: 8, p: { stand: 100 } },
-    { text: 'Rücken die Zellen zusammen, wird der Sattel flach. Irgendwann ist die zweite Mulde zu flach für eine Quelle.', dauer: 7, p: { d: 6 }, kamera: { hoehe: 40, drehung: 10 } },
+    { text: 'Rücken die Zellen zusammen, wird der Sattel flach. Irgendwann ist die zweite Mulde zu flach für eine Quelle.', dauer: 7, p: { d: 6 } },
     { text: 'Rauschen macht Löcher und einen welligen Rand. Ohne Mindesttiefe bekommt jede kleine Mulde eine Quelle.', dauer: 7, p: { d: 16, maske: 'rauschen', h: 0 } },
   ],
-  kamera: { hoehe: 36, drehung: -8, breite: 18.6, oben: 6 },
   quellen: [
     { titel: 'Vincent & Soille 1991: Watersheds in digital spaces', url: 'https://doi.org/10.1109/34.87344' },
     { titel: 'ImageJ: Watershed Separation', url: 'https://imagej.net/imaging/watershed' },
@@ -70,7 +69,7 @@ export default {
   en: {
     titel: 'The watershed',
     text: 'Two nuclei touch, and the mask shows a single blob. For each pixel you measure the distance to the edge and turn the result upside down: every cell becomes a *basin*. Then water rises from sources at the bottom. Where two lakes meet a dam grows, mostly at the constriction. Each source gives exactly one region.',
-    formelText: '*D* distance from pixel *p* to the nearest background *q*; *t* depth of the basins at the saddle for two circles with radius *r* and centre distance *d*',
+    formelText: '*D* distance from pixel *p* to the nearest background *q*; *t* basin depth at the saddle for two circles of radius *r*, centres *d* apart, less on the pixel grid',
     begriffe: [
       ['Source', 'Numbered starting point, also called marker or seed. Each source becomes one object.'],
       ['Minimum depth', 'A basin only gets a source if it is at least *h* deep.'],
@@ -82,7 +81,7 @@ export default {
       antworten: ['10, surplus lakes run together', '12, one for each source', 'That depends on the depth of the basins'],
       warum: '**12, one for each source.** The watershed only divides, it does not count. The number of cells is already in the sources. Depth matters earlier, when you decide which basin gets a source. Wrong sources give wrong cells, no matter how clean the lines look.',
     },
-    abb: 'At the back the terrain, cut open in the middle, in front the same mask from above. Radius 10 pixels. Pull the cells apart and raise the water.',
+    abb: 'Top, the terrain as layers of paper, below it the section through both cells. Radius 10 pixels. Drag the water and the mask.',
     regler: { d: { name: 'Centre distance *d*' }, stand: { name: 'Water level' }, h: { name: 'Minimum depth *h*' }, maske: { name: 'Mask', wahl: { sauber: 'clean', rauschen: 'noisy' } } },
     aufgabe: { text: 'Take the noisy mask, find an *h* that gives exactly two regions, and fill to 100 %.', lob: 'Two cells, two regions. If *h* is too small they fall apart, if it is too large they merge. There is no single value for all images.' },
     demo: [
@@ -93,26 +92,24 @@ export default {
     ],
   },
   szene(k, p) {
-    const F = 0.3, B = NX * F, T = NY * F, S = 0.3, Z = -1.3, HD = VOLL * S;
-    const land = k.zeige(k.m.saeulen(NX, NY, { b: B, t: T, luecke: 0 })), wasser = k.zeige(k.m.saeulen(NX, NY, { b: B, t: T, luecke: 0 })); land.position.z = wasser.position.z = Z;
-    const nadeln = k.zeige(k.f.punkte(60, { px: 13 })), hinten = (y) => y <= MITTE, ort = (x, y, h) => { const [a, , c] = land.ort(x, y, 0); return [a, h, c + Z]; };
-    const profil = k.zeige(k.t.strich(Array.from({ length: NX }, (_, x) => [x, 0, 0]), { px: 2.6 }));
-    k.schild(sag('Gelände', 'Terrain'), [-B / 2 + 1.2, HD, Z - T / 2 + 0.6], { dx: -12, dy: -46 });
-    k.schild(sag('Maske von oben', 'Mask from above'), [B / 2 - 0.5, 0.05, Z + T / 2 - 1.6], { dx: 52, dy: -30 });
-    const sattel = k.schild(sag('Sattel', 'Saddle'), () => ort(NX / 2 - 0.5, MITTE, (VOLL - (p.d < 2 * R ? R - FORMEL(p.d) : 0)) * S + 0.1), { dx: 6, dy: -86 });
-    k.griff('d', () => ort(rechne(p).mitten[1] + 0.5, MITTE + 6.5, 0.35), { richtung: [1, 0, 0], proEinheit: 2 / F });
-    k.griff('stand', () => ort(0, MITTE, Math.max(0.2, pegelstand(p) * S)), { richtung: [0, 1, 0], proEinheit: 100 / HD });
     return {
-      neu() {
-        const g = rechne(p), s = pegelstand(p), da = (i) => g.pegel[i] <= s;
-        land.setze((x, y, i) => {
-          const m = g.maske.d[i]; if (hinten(y)) return { h: g.L.d[i] * S, grau: m ? 0.42 + 0.5 * klemm(g.L.d[i] / VOLL, 0, 1) : 0.97 };
-          return { h: 0.03, grau: da(i) && g.damm.d[i] ? 0.08 : m ? 0.7 : 0.97, marke: da(i) && !g.damm.d[i] ? g.gebiet.d[i] : 0 };
-        });
-        wasser.setze((x, y, i) => (hinten(y) && da(i) ? { fuss: g.L.d[i] * S, h: Math.max(0.03, (s - g.L.d[i]) * S + (g.damm.d[i] ? 0.22 : 0)), grau: g.damm.d[i] ? 0.08 : 1, marke: g.damm.d[i] ? 0 : g.gebiet.d[i] } : { weg: true }));
-        profil.setze(Array.from({ length: NX }, (_, x) => { const [a, h, c] = ort(x, MITTE, g.L.d[MITTE * NX + x] * S); return [a, h + 0.02, c + F / 2 + 0.02]; }));
-        for (let i = 0; i < 60; i++) { const q = g.quellen[i]; if (!q) nadeln.setze(i, 0, -50, 0, { a: 0 }); else nadeln.setze(i, ...ort(q.x, q.y, hinten(q.y) ? Math.max(g.L.d[q.y * NX + q.x], p.stand ? s : 0) * S + 0.14 : 0.14), { marke: i + 1 }); }
-        nadeln.fertig(); sattel.sichtbar = p.d < 2 * R && p.maske === 'sauber';
+      male(z) {
+        const g = rechne(p), s = pegelstand(p), h = z.hoch, naß = wende(g.gebiet, (m, i) => (m && g.pegel[i] <= s && !g.damm.d[i] ? m : 0), Int32Array), damm = wende(g.damm, (v, i) => (v && g.pegel[i] <= s ? 1 : 0), Uint8Array);
+        const b = h ? 19 : 19.4, x0 = 0.6, f = z.schichten(g.L, { x: x0, y: 1.3, b, stufen: 9, von: 0, bis: VOLL, titel: sag('Gelände von oben, Schichten je 1,2 Pixel', 'Terrain from above, layers of 1.2 pixels'), ton: (t) => 0.2 + 0.74 * t });
+        z.marken(f, naß, { hebung: 0.05, deck: 0.94 }); z.marken(f, damm, { farbe: 'tinte', hebung: 0.05 }); g.quellen.forEach((q, i) => z.kreis(...f.mitte(q.x, q.y), 0.26, { farbe: i + 1, rand: 'papier', px: 2.5 }));
+        // Schnitt durch die Mitte beider Zellen, genau unter dem Gelände
+        const y1 = f.y + f.h + 1.3, hoehe = h ? 3.5 : 5, boden = y1 + hoehe, H = (v) => boden - 0.25 - (hoehe - 0.7) * v / VOLL, wert = (x) => g.L.d[MITTE * NX + x], X = (x) => f.x + x * f.s;
+        const [, ly] = f.mitte(0, MITTE); z.linie([[f.x - 0.4, ly], [f.x + f.b + 0.4, ly]], { farbe: 'tinte', px: 2, strich: true, saum: 'papier' });
+        z.rechteck(f.x - 0.18, y1, f.b + 0.36, hoehe); z.text(sag('Schnitt entlang der Linie', 'Section along the line'), f.x - 0.18, y1 - 0.28, { gewicht: 700 });
+        for (let x = 0; x < NX; x++) { const m = naß.d[MITTE * NX + x], d = damm.d[MITTE * NX + x]; if (m) z.rechteck(X(x), H(s), f.s + 0.02, H(wert(x)) - H(s), { farbe: m, hebung: 0 }); if (d) z.rechteck(X(x), H(Math.min(VOLL, s + 1)), f.s, H(wert(x)) - H(Math.min(VOLL, s + 1)), { farbe: 'tinte', hebung: 0 }); }
+        z.stueck([[f.x, boden], ...Array.from({ length: NX }, (_, x) => [[X(x), H(wert(x))], [X(x + 1), H(wert(x))]]).flat(), [f.x + f.b, boden]], { farbe: '#8d9691', hebung: 0 });
+        z.linie([[f.x, H(s)], [f.x + f.b, H(s)]], { farbe: 'tinte', px: 1.5, strich: true });
+        if (p.maske === 'sauber' && p.d < 2 * R && g.tiefe > 0) z.schild(sag('Sattel', 'Saddle'), X(NX / 2), H(VOLL) - 0.1, { zu: [X(NX / 2), H(wert(NX / 2 - 1))] });
+        k.griff('stand', f.x + 1.1, H(s), { richtung: 'y', proEinheit: -100 / (hoehe - 0.7) });
+        // Eingang und Ergebnis
+        const e = z.druck(g.maske, h ? { x: 0.6, y: boden + 1.1, b: 7, titel: sag('Maske', 'Mask') } : { x: 21.4, y: 1.3, b: 8, titel: sag('Maske', 'Mask'), unten: sag('Ein Fleck oder zwei Zellen?', 'One blob or two cells?') });
+        const a = z.leer(NX, NY, h ? { x: 12.4, y: boden + 1.1, b: 7, titel: sag('Ergebnis', 'Result') } : { x: 21.4, y: f.y + f.h + 1.3 - (8 * NY / NX - hoehe) - 1.2, b: 8, titel: sag('Ergebnis', 'Result') }); z.marken(a, naß); if (h) z.pfeil([8.5, boden + 3.3], [11.6, boden + 3.3], { px: 3 }); else z.pfeil([25.4, e.y + e.h + 1.3], [25.4, a.y - 1.2], { px: 3 });
+        k.griff('d', ...e.mitte(g.mitten[1], MITTE), { proEinheit: 2 / e.s });
       },
     };
   },
