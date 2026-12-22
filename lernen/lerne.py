@@ -1,6 +1,7 @@
 """Lernt die kleinen Netze des Buchs auf gerechneten Zellbildern (JAX, nur CPU).
 
-python lernen/lerne.py <netz> <ordner mit a.bin b.bin v.bin> <sekunden>
+python lernen/lerne.py <netz> <ordner mit a.bin b.bin v.bin> <sekunden> [weiter]
+weiter: fängt mit den Gewichten aus <ordner>/<netz>.json an.
 netz: skip, ohne, klick, maske. Schreibt <ordner>/<netz>.json mit Gewichten als Bytes und einer Probe zum Vergleich mit src/netz.js
 """
 import base64, json, sys, time
@@ -109,21 +110,24 @@ else:
     pruef = (XV, rng.random((len(XV), 64)).argsort(1).argsort(1) < 32); probe = (XV[:1], pruef[1][:1])
 
 # ---------- Lernen mit Adam ----------
-schritt0 = jax.jit(jax.value_and_grad(verlust)); P = {k: jnp.asarray(v) for k, v in P.items()}
+P, SCHON, KURVE = {k: jnp.asarray(v) for k, v in P.items()}, 0, []
+if sys.argv[4:] == ['weiter']:
+    alt = json.load(open(f'{ORDNER}/{NAME}.json')); roh, i = np.frombuffer(base64.b64decode(alt['daten']), np.int8), 0; SCHON, KURVE = alt['schritte'], alt['kurve']
+    for k, n, s in alt['felder']: P[k] = jnp.asarray(roh[i:i + n].astype(np.float32).reshape(P[k].shape) * s); i += n
 @jax.jit
 def schritt(p, m, v, i, rate, s):
     l, g = jax.value_and_grad(verlust)(p, s); n = jnp.sqrt(sum((x ** 2).sum() for x in g.values())); g = {k: x * jnp.minimum(1, 1 / n) for k, x in g.items()}
     m = {k: 0.9 * m[k] + 0.1 * g[k] for k in p}; v = {k: 0.999 * v[k] + 0.001 * g[k] ** 2 for k in p}
     return {k: p[k] - rate * (m[k] / (1 - 0.9 ** i)) / (jnp.sqrt(v[k] / (1 - 0.999 ** i)) + 1e-8) for k in p}, m, v, l
-m = {k: jnp.zeros_like(x) for k, x in P.items()}; v = dict(m); i = 0; kurve = []; schritt(P, m, v, 1, 0.0, stapel()); los = time.time(); lv = jax.jit(verlust)
+m = {k: jnp.zeros_like(x) for k, x in P.items()}; v = dict(m); i = 0; kurve = KURVE; schritt(P, m, v, 1, 0.0, stapel()); los = time.time(); lv = jax.jit(verlust)
 while (t := (time.time() - los) / DAUER) < 1:
     i += 1; rate = 3e-3 * min(1, i / 100) * (0.5 + 0.5 * np.cos(np.pi * t)) + 1e-5; P, m, v, l = schritt(P, m, v, i, rate, stapel())
-    if i % 100 == 0: kurve.append([i, round(float(l), 4), round(float(lv(P, pruef)), 4)]); (i % 500 == 0) and print(NAME, kurve[-1], f'{t:.0%}', flush=True)
+    if i % 100 == 0: kurve.append([SCHON + i, round(float(l), 4), round(float(lv(P, pruef)), 4)]); (i % 500 == 0) and print(NAME, kurve[-1], f'{t:.0%}', flush=True)
 
 # ---------- als Bytes speichern ----------
 felder, roh, Q = [], b'', {}
 for k, x in P.items():
     x = np.asarray(x); s = float(np.abs(x).max()) / 127 or 1.0; b = np.clip(np.round(x / s), -127, 127).astype(np.int8); felder.append([k, int(b.size), float(f'{s:.6g}')]); roh += b.tobytes(); Q[k] = jnp.asarray(b.astype(np.float32) * float(f'{s:.6g}'))
 o = netz(Q, *probe); o = o[0] if isinstance(o, tuple) else o
-print(NAME, 'Schritte', i, 'Parameter', len(roh), 'Prüfverlust', float(lv(P, pruef)), 'als Bytes', float(lv(Q, pruef)))
-json.dump({'felder': felder, 'daten': base64.b64encode(roh).decode(), 'kurve': kurve, 'schritte': i, 'pruefverlust': float(lv(Q, pruef)), 'probe': {'aus': [round(float(q), 4) for q in np.asarray(o).ravel()[::37]], 'zu': np.asarray(probe[-1]).astype(int).ravel().tolist() if NAME == 'maske' else None}}, open(f'{ORDNER}/{NAME}.json', 'w'))
+print(NAME, 'Schritte', SCHON + i, 'Parameter', len(roh), 'Prüfverlust', float(lv(P, pruef)), 'als Bytes', float(lv(Q, pruef)))
+json.dump({'felder': felder, 'daten': base64.b64encode(roh).decode(), 'kurve': kurve, 'schritte': SCHON + i, 'pruefverlust': float(lv(Q, pruef)), 'probe': {'aus': [round(float(q), 4) for q in np.asarray(o).ravel()[::37]], 'zu': np.asarray(probe[-1]).astype(int).ravel().tolist() if NAME == 'maske' else None}}, open(f'{ORDNER}/{NAME}.json', 'w'))

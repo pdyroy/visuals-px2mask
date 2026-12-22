@@ -33,7 +33,7 @@ for (const sprache of ['de', 'en']) for (const ur of alle) test(`Kapitel ${ur.nr
   max(k.frage.text, 130, 'frage'); max(k.frage.warum, 370, 'warum'); assert.equal(k.frage.antworten.length, 3); assert.equal(k.frage.antworten.filter((a) => a.richtig).length, 1); k.frage.antworten.forEach((a) => max(a.t, 62, 'antwort'));
   max(k.aufgabe.text, 112, 'aufgabe'); max(k.aufgabe.lob, 175, 'lob');
   assert.ok(k.demo.length >= 3 && k.demo.length <= 5, 'demo'); k.demo.forEach((d) => { max(d.text, 128, 'demo'); assert.ok(d.dauer >= 3 && d.dauer <= 9); });
-  assert.ok(k.regler.length >= 1 && k.regler.length <= 3); k.regler.forEach((r) => max(r.name, 21, 'regler'));
+  assert.ok(k.regler.length >= 1 && k.regler.length <= 4); k.regler.forEach((r) => max(r.name, 21, 'regler'));
   assert.ok(k.quellen.length >= 1); k.quellen.forEach((q) => assert.match(q.url, /^https:\/\//));
   for (const t of texte(k)) {
     assert.doesNotMatch(t, /[–—]|--/, `Gedankenstrich in: ${t}`);

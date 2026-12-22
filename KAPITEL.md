@@ -1,6 +1,6 @@
 # Ein Kapitel schreiben
 
-Jedes Kapitel ist ein Modul `src/kapitel/NN-id.js` mit `export default {...}`. Vorbild: `03-faltung.js`.
+Jedes Kapitel ist ein Modul `src/kapitel/NN-id.js` mit `export default {...}`. Vorbilder: `03-faltung.js` (Bild, Kernel, Ergebnis) und `07-wasserscheide.js` (Relief aufgeschnitten, Karte davor).
 Kapitel importieren nur aus `../rechnen.js`, `../bild.js`, `../netz.js`, `../gewichte.js`, `../sprache.js` und `../satz.js`, nie aus three.js: Node lädt sie im Test ohne Browser.
 Alles aus der 3D-Welt kommt über das Argument `k` von `szene(k, p)`.
 
@@ -23,7 +23,7 @@ Alles aus der 3D-Welt kommt über das Argument `k` von `szene(k, p)`.
 | `grenze` | wo das Modell aufhört, ehrlich und konkret | 130 bis 260 |
 | `frage` | `{text, antworten: [3 x {t, richtig?}], warum}`; genau eine richtig, die falschen sind echte verbreitete Irrtümer, Stelle der richtigen wechselt | 125 / je 60 / 220 bis 360 |
 | `abb` | Bildunterschrift: was man sieht, was man tun kann | 150 |
-| `regler` | 1 bis 3 | Name 20 Zeichen |
+| `regler` | 1 bis 4, lieber 3 | Name 20 Zeichen |
 | `werte(p, szene)` | 2 bis 3 Messwerte `{name, wert, einheit}` | Name 18 Zeichen |
 | `rechnung(p, szene)` | 1 bis 2 Zeilen: die Formel mit eingesetzten Zahlen | je 60 |
 | `aufgabe` | `{text, geschafft(p, szene), lob}`; mit den Startwerten nicht gelöst, mit den Reglern lösbar | 110 / – / 170 |
@@ -65,14 +65,14 @@ und leicht nach hinten kippen (`rotation.x = -0.35`), damit man sie auch von obe
 `k.zeige(obj)` stellt ein Objekt auf die Bühne und gibt es zurück. `k.R` rechnen.js, `k.B` bild.js, `k.N` netz.js, `k.t` Tusche, `k.f` Farbe, `k.m` Bildtafeln und Säulen, `k.zufall()` Zufallszahl 0..1, `k.handy`.
 Lies `src/rechnen.js`, `src/bildtafel.js`, `src/farbe.js` und `src/tusche.js`; über jeder Methode steht, was sie tut.
 
-- `k.m.saeulen(nx, ny, {b, t})`: Relief aus Pixelsäulen, `.setze((x, y, i) => ({h, grau, marke, deck}))`, `.ort(x, y)`, `.fenster(x, y, n, h)`. Bis etwa 64 x 64.
+- `k.m.saeulen(nx, ny, {b, t})`: Relief aus Pixelsäulen, `.setze((x, y, i) => ({h, grau, marke, deck, fuss, weg}))` (`fuss`: Höhe, auf der die Säule steht, `weg`: Säule fehlt), `.ort(x, y)`, `.fenster(x, y, n, h)`. Bis etwa 64 x 64.
 - `k.m.tafel(b, h, {nx, ny, glatt})`: stehendes Bild, `.grau(bild, {min, max})`, `.marken(bild, nummern, {deck, sichtbar})`, `.farben(fn)`, `.ort(x, y)`. Liegend mit `rotation.x = -Math.PI / 2`.
 - `k.f`: `faden(punkte, {marke, px, fluss, strich})`, `faeden(listen, o)`, `punkte(n, {px})` mit `.setze(i, x, y, z, {marke, gr, a})` und `.fertig()`, `gebirge(b, t, hoehe, {marke})` als glatte Fläche mit Gitterlinien, `karte(b, h, zeichne(g, B, H, stil))` für Diagramme, `blatt`, `glut`, `buendel`. `marke` ist 0 bis 8 oder `'objekt'`, `'treffer'`, `'falschpositiv'`, `'falschnegativ'`, `'frage'`.
 - `k.t`: `quader, zylinder, kugel, ring, drehkoerper, platte, strich, striche, kreis, pfeil, gruppe, koerper`. Optionen `glas: true` (durchsichtig), `ton: 0..1` (dunkler), `px`.
 - `k.schild(text, ort, {dx, dy, klein, linie, handy})`: Beschriftung mit Bezugslinie. `ort` ist `[x,y,z]`, ein Objekt oder eine Funktion. Höchstens 6, auf dem Handy höchstens 4 (`handy: false` für den Rest). Rückgabe hat `.text` und `.sichtbar`.
 - `k.griff(reglerId, ort, {richtung, proEinheit})`: Ziehgriff in der Zeichnung für einen Regler; `richtung` in Bühnenkoordinaten.
 - `karte` zeichnet mit Canvas 2D in Pixeln; `stil.tusche/papier/blass` und `stil.marke(m)` benutzen, Schrift mindestens `B / 20` Pixel, damit man sie in der Buchansicht und am Handy lesen kann. `neu()` nach Änderungen rufen, nicht jedes Bild.
-- `import { NETZE } from '../gewichte.js'`: gelernte Netze, `entpacke(NETZE.skip)` und `unet(bild, w)` aus `../netz.js`. Teure Rechnungen erst beim ersten Bedarf und mit Zwischenspeicher, nie beim Laden des Moduls.
+- `import { NETZE } from '../gewichte.js'`: gelernte Netze, `entpacke(NETZE.skip)` und `unet(bild, w)` aus `../netz.js`; `skip` und `ohne` sind dasselbe U-Net mit und ohne Seitenverbindungen, `klick` mit `kodiere` und `dekodiere` macht aus einem Klick drei Masken, `maske` mit `autoencoder` ergänzt verdeckte Kacheln und gibt Merkmale und Aufmerksamkeit zurück. Teure Rechnungen erst beim ersten Bedarf und mit Zwischenspeicher, nie beim Laden des Moduls.
 
 `neu(p, id)` läuft bei jeder Regleränderung (id = null beim Aufbau) und soll unter 10 ms bleiben. `bild(t, dt, p)` läuft jedes Bild und bewegt nur; es muss auch mit `dt = 0` ein sinnvolles Bild ergeben.
 Bei reduzierter Bewegung ruft das Buch `bild` sechs Sekunden in Schritten von 0,1 s vor und hält dann an: Auch dieses Standbild muss die Aussage zeigen.

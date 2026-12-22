@@ -35,20 +35,21 @@ export class Bildtafel {
 
   /**
    * Relief aus nx x ny Säulen auf der Grundfläche b x t (xz-Ebene, Mitte im Ursprung), Zeile 0 hinten.
-   * setze((x, y, i) => ({h, grau, marke, deck})): h in Einheiten, auch negativ; grau 0 bis 1; marke färbt die Säule (0 = keine).
+   * setze((x, y, i) => ({h, grau, marke, deck, fuss, weg})): h in Einheiten, auch negativ; grau 0 bis 1; marke färbt die Säule (0 = keine);
+   * fuss: Höhe, auf der die Säule steht (Wasser auf Gelände); weg: true lässt die Säule aus.
    * ort(x, y, hoehe) gibt den Punkt über einer Säule
    */
   saeulen(nx, ny, { b = 8, t = 8, luecke = 0.06, linie = 1.1 } = {}) {
     const n = nx * ny, geo = new THREE.InstancedBufferGeometry(), wuerfel = new THREE.BoxGeometry(1, 1, 1); wuerfel.translate(0, 0.5, 0);
     for (const k of ['position', 'normal', 'uv']) geo.setAttribute(k, wuerfel.attributes[k]); geo.setIndex(wuerfel.index); geo.instanceCount = n;
-    const lage = new Float32Array(n * 3), farbe = new Float32Array(n * 3), sx = b / nx, sz = t / ny;
+    const lage = new Float32Array(n * 3), stand = new Float32Array(n), farbe = new Float32Array(n * 3), sx = b / nx, sz = t / ny;
     for (let y = 0, i = 0; y < ny; y++) for (let x = 0; x < nx; x++, i++) { lage[i * 3] = (x + 0.5 - nx / 2) * sx; lage[i * 3 + 1] = 0.02; lage[i * 3 + 2] = (y + 0.5 - ny / 2) * sz; }
-    geo.setAttribute('aL', new THREE.InstancedBufferAttribute(lage, 3)); geo.setAttribute('aF', new THREE.InstancedBufferAttribute(farbe, 3));
+    geo.setAttribute('aL', new THREE.InstancedBufferAttribute(lage, 3)); geo.setAttribute('aF', new THREE.InstancedBufferAttribute(farbe, 3)); geo.setAttribute('aS', new THREE.InstancedBufferAttribute(stand, 1));
     const mat = new THREE.ShaderMaterial({
       uniforms: { uTusche: UNI.uTusche, uDunkel: UNI.uDunkel, uM: { value: new THREE.Vector2(sx * (1 - luecke), sz * (1 - luecke)) }, uLinie: { value: linie } },
-      vertexShader: /* glsl */`attribute vec3 aL; attribute vec3 aF; uniform vec2 uM; varying vec3 vF; varying vec3 vN; varying vec2 vU; varying vec2 vG;
+      vertexShader: /* glsl */`attribute vec3 aL; attribute vec3 aF; attribute float aS; uniform vec2 uM; varying vec3 vF; varying vec3 vN; varying vec2 vU; varying vec2 vG;
         void main() {
-          float hoch = aL.y; vec3 p = vec3(position.x * uM.x + aL.x, position.y * hoch, position.z * uM.y + aL.z);
+          float hoch = aL.y; vec3 p = hoch == 0.0 ? vec3(0.0) : vec3(position.x * uM.x + aL.x, aS + position.y * hoch, position.z * uM.y + aL.z);
           vF = pow(aF, vec3(2.2)); vN = normal * (hoch < 0.0 ? vec3(1.0, -1.0, 1.0) : vec3(1.0)); vU = uv;
           vG = abs(normal.y) > 0.5 ? uM : vec2(abs(normal.x) > 0.5 ? uM.y : uM.x, abs(hoch));
           gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
@@ -66,12 +67,12 @@ export class Bildtafel {
     const m = new THREE.Mesh(geo, mat); m.frustumCulled = false; m.nx = nx; m.ny = ny;
     m.setze = (fn) => {
       for (let y = 0, i = 0; y < ny; y++) for (let x = 0; x < nx; x++, i++) {
-        const { h = 0.02, grau = 1, marke = 0, deck = 0.8 } = fn(x, y, i) || {}; lage[i * 3 + 1] = Math.abs(h) < 0.02 ? 0.02 : h;
+        const { h = 0.02, grau = 1, marke = 0, deck = 0.8, fuss = 0, weg = false } = fn(x, y, i) || {}; stand[i] = fuss; lage[i * 3 + 1] = weg ? 0 : Math.abs(h) < 0.02 ? 0.02 : h;
         if (marke) { const f = rgb(marke), s = 0.55 + 0.45 * grau; for (let k = 0; k < 3; k++) farbe[i * 3 + k] = f[k] * deck * s + grau * (1 - deck); } else farbe[i * 3] = farbe[i * 3 + 1] = farbe[i * 3 + 2] = grau;
       }
-      geo.attributes.aL.needsUpdate = geo.attributes.aF.needsUpdate = true; return m;
+      geo.attributes.aL.needsUpdate = geo.attributes.aF.needsUpdate = geo.attributes.aS.needsUpdate = true; return m;
     };
-    m.hoehe = (x, y) => lage[(y * nx + x) * 3 + 1];
+    m.hoehe = (x, y) => stand[y * nx + x] + lage[(y * nx + x) * 3 + 1];
     m.ort = (x, y, hoch = m.hoehe(klemm(Math.round(x), 0, nx - 1), klemm(Math.round(y), 0, ny - 1))) => [(x + 0.5 - nx / 2) * sx, hoch, (y + 0.5 - ny / 2) * sz];
     /** Eckpunkte eines Fensters von n x n Pixeln um (x, y) in Höhe hoch, für einen Rahmen aus Tusche */
     m.fenster = (x, y, n2, hoch) => { const r = n2 / 2; return [[-r, -r], [r, -r], [r, r], [-r, r]].map(([u, v]) => [(x + 0.5 + u - nx / 2) * sx, hoch, (y + 0.5 + v - ny / 2) * sz]); };

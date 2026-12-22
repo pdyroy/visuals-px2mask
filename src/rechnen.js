@@ -149,19 +149,19 @@ export function gipfel(karte, maske, mindestens = 0) {
 }
 /**
  * Wasserscheide durch Fluten: Von den Markern aus steigt das Wasser in der Landschaft (kleine Werte zuerst).
- * marken: {b, h, d} mit Nummern ab 1. folge[i] sagt, als wievieltes Pixel i geflutet wurde
+ * marken: {b, h, d} mit Nummern ab 1. folge[i] sagt, als wievieltes Pixel i geflutet wurde, pegel[i], bei welchem Wasserstand
  */
 export function wasserscheide(landschaft, marken, maske) {
-  const { b, h, d } = landschaft, o = wende(marken, (v) => v, Int32Array), folge = new Int32Array(d.length).fill(-1), haufen = []; let n = 0, stand = 0;
+  const { b, h, d } = landschaft, o = wende(marken, (v) => v, Int32Array), folge = new Int32Array(d.length).fill(-1), pegel = new Float32Array(d.length).fill(Infinity), haufen = []; let n = 0, stand = 0;
   const kleiner = (p, q) => p[0] < q[0] || (p[0] === q[0] && p[1] < q[1]);
   const rein = (e) => { let i = haufen.push(e) - 1; while (i > 0) { const v = (i - 1) >> 1; if (!kleiner(haufen[i], haufen[v])) break; [haufen[i], haufen[v]] = [haufen[v], haufen[i]]; i = v; } };
   const raus = () => { const e = haufen[0], l = haufen.pop(); if (haufen.length) { haufen[0] = l; let i = 0; for (;;) { let k = 2 * i + 1; if (k >= haufen.length) break; if (k + 1 < haufen.length && kleiner(haufen[k + 1], haufen[k])) k++; if (!kleiner(haufen[k], haufen[i])) break; [haufen[i], haufen[k]] = [haufen[k], haufen[i]]; i = k; } } return e; };
-  for (let i = 0; i < d.length; i++) if (o.d[i]) { folge[i] = 0; rein([d[i], stand++, i]); }
+  for (let i = 0; i < d.length; i++) if (o.d[i]) { folge[i] = 0; pegel[i] = d[i]; rein([d[i], stand++, i]); }
   while (haufen.length) {
     const [w, , i] = raus(), x = i % b, y = (i - x) / b;
-    for (const [k, j] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const u = x + k, v = y + j, q = v * b + u; if (u < 0 || v < 0 || u >= b || v >= h || o.d[q] || (maske && !maske.d[q])) continue; o.d[q] = o.d[i]; folge[q] = ++n; rein([Math.max(w, d[q]), stand++, q]); }
+    for (const [k, j] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const u = x + k, v = y + j, q = v * b + u; if (u < 0 || v < 0 || u >= b || v >= h || o.d[q] || (maske && !maske.d[q])) continue; o.d[q] = o.d[i]; folge[q] = ++n; pegel[q] = Math.max(w, d[q]); rein([pegel[q], stand++, q]); }
   }
-  return { marken: o, folge, schritte: n };
+  return { marken: o, folge, pegel, schritte: n };
 }
 
 /* ---------- Messen ---------- */
