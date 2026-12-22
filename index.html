@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vom Pixel zur Maske</title>
+<script>(function(){var s=new URLSearchParams(location.search).get('lang');try{s=s||localStorage.getItem('segmentation-3d:sprache')}catch(e){}document.documentElement.lang=/^"?de/i.test(s||navigator.language||'de')?'de':'en'})()</script>
+<meta name="claude:search" content="Interaktives 3D-Buch über Bildsegmentierung für Mikroskopie, von Pixel, Kernel, Gauß, Schwellwert und Wasserscheide über CNN und U-Net bis zu Segment Anything und Foundation Models. Deutsch und Englisch umschaltbar. Interactive 3D book on image segmentation in German and English.">
+<meta name="description" content="Ein 3D-Buch über Bildsegmentierung, vom Kernel über U-Net bis zu Foundation Models.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%2317463f'/%3E%3Cpath d='M6 6h6v6H6zM6 13h6v6H6zM13 6h6v6h-6z' fill='%23fff'/%3E%3Cpath d='M13 13h6v6h-6zM20 13h6v6h-6zM13 20h6v6h-6zM20 20h6v6h-6z' fill='%23e69f00'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="css/buch.css">
+<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
+</head>
+<body>
+<canvas id="c" tabindex="0" data-w="leinwand" aria-label="Aufgeschlagenes Buch mit räumlicher Zeichnung. Der vollständige Text steht unter Text, blättern mit den Pfeiltasten."></canvas>
+<svg id="linien" aria-hidden="true"></svg>
+<div id="schilder" aria-hidden="true"></div>
+<div id="griffe" aria-hidden="true"></div>
+
+<div id="laden" role="status"><div><h1><span data-nur="de">Vom Pixel zur Maske</span><span data-nur="en">From Pixel to Mask</span></h1><p><span data-nur="de">Bildsegmentierung in 3D</span><span data-nur="en">Image segmentation in 3D</span></p><progress id="fortschritt" max="100" value="5" aria-label="Laden, loading"></progress></div></div>
+
+<section id="dock" data-w="bedienung" aria-label="Bedienung">
+  <div id="tafel">
+    <p id="aufgabe" aria-live="polite"></p>
+    <div id="werke"><div id="regler"></div><dl id="werte" aria-live="off"></dl></div>
+  </div>
+  <nav id="leiste" data-w="buch" aria-label="Buch">
+    <button id="bInhalt" data-w="inhalt" title="Inhalt" aria-label="Inhalt"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg></button>
+    <button id="bZurueck" data-w="zurueck" title="Zurückblättern" aria-label="Zurückblättern"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+    <span id="ort"></span>
+    <button id="bWeiter" data-w="weiter" title="Weiterblättern" aria-label="Weiterblättern"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
+    <i></i>
+    <button id="bDemo" class="wort" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M7 5l12 7-12 7z"/></svg><span data-w="vorfuehren">Vorführen</span></button>
+    <button id="bText" class="wort" aria-pressed="false" aria-expanded="false" aria-controls="blatt"><svg viewBox="0 0 24 24"><path d="M5 4h14v16H5zM8 8h8M8 12h8M8 16h5"/></svg><span data-w="text">Text</span></button>
+    <button id="bAnsicht" class="breit" data-w="ansicht" title="Ansicht wechseln" aria-label="Ansicht wechseln"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg></button>
+    <button id="bLicht" title="Raumlicht aus" aria-label="Raumlicht aus" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M9 18h6M10 21h4M8 14a6 6 0 1 1 8 0c-.7.7-1 1.500-1 2H9c0-.5-.3-1.300-1-2z"/></svg></button>
+    <button id="bHalt" class="breit" data-w="halt" title="Bewegung anhalten" aria-label="Bewegung anhalten" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg></button>
+    <button id="bSprache" class="wort sprachknopf" lang="en" title="Switch to English" aria-label="EN: Switch to English">EN</button>
+  </nav>
+</section>
+
+<aside id="blatt" data-w="textTitel" aria-label="Text zum Kapitel" hidden><button class="zu" data-w="textZu" aria-label="Text schließen"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button><article id="artikel"></article></aside>
+<div id="inhalt" role="dialog" data-w="inhalt" aria-modal="true" aria-label="Inhalt" hidden><div><button class="zu" data-w="inhaltZu" aria-label="Inhalt schließen"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button><h2 data-w="inhalt">Inhalt</h2><button id="bSprache2" class="sprachknopf" lang="en">English</button><div id="verzeichnis"></div><details id="register"><summary data-w="register">Stichwörter von A bis Z</summary><div id="woerter"></div></details><p id="vorbild"></p></div></div>
+<main id="ohne3d" hidden></main>
+<noscript><p>Dieses Buch braucht JavaScript. This book needs JavaScript.</p></noscript>
+<script type="module" src="src/main.js"></script>
+</body>
+</html>
