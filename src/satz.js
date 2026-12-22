@@ -1,6 +1,8 @@
 // Kleiner Schriftsatz für Text und Formeln, gleich für Buchseite (Canvas) und HTML.
 // Auszeichnung: *kursiv*  **fett**  tief_gestellt_  hoch^gestellt^  Bruch [[Zähler|Nenner]]
 
+import { sag } from './sprache.js';
+
 // Zahl und Einheit sowie Gleichheitszeichen und Zahl bleiben auf einer Zeile (geschütztes Leerzeichen)
 const EINHEIT = /([\d^)]) (?=(?:[µmnpfkMG]?(?:m|s|W|J|g|L|Hz|K)|eV|%|AE|AU|GM|e⁻|°C|km\/s|mol|Bit|bit)(?![\p{L}\d]))/gu;
 export const binde = (t) => t.replace(EINHEIT, '$1\u00a0').replace(/([=≈<>≤≥]) (?=[−+]?\d)/g, '$1\u00a0').replace(/(\d) (?=[·×] ?\d)/g, '$1\u00a0').replace(/([·×]) (?=10\^)/g, '$1\u00a0');
@@ -41,7 +43,7 @@ const schutz = (s) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;',
 export function html(text) { return htmlStuecke(zerlege(text)); }
 function htmlStuecke(liste) {
   return liste.map((s) => {
-    if (s.bruch) return `<span class="bruch"><span>${htmlStuecke(s.bruch[0])}</span><span class="sr">geteilt durch</span><span>${htmlStuecke(s.bruch[1])}</span></span>`;
+    if (s.bruch) return `<span class="bruch"><span>${htmlStuecke(s.bruch[0])}</span><span class="sr">${sag('geteilt durch', 'divided by')}</span><span>${htmlStuecke(s.bruch[1])}</span></span>`;
     let t = schutz(s.t);
     if (s.i) t = `<i>${t}</i>`;
     if (s.b) t = `<b>${t}</b>`;

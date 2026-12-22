@@ -1,4 +1,4 @@
-// Bildschirmfotos eines Kapitels: node tests/bild.mjs <kapitel-id> <zielordner> [--gross|--handy|--mittel] [--dunkel] [--modus=buch|figur|lesen] [--setze=id:wert,id:wert] [--demo=sekunden] [--text] [--klappe] [--en] [--zeit=sekunden]
+// Bildschirmfotos eines Kapitels: node tests/bild.mjs <kapitel-id> <zielordner> [--gross|--handy|--quer|--mittel] [--dunkel] [--modus=buch|figur|lesen] [--setze=id:wert,id:wert] [--demo=sekunden] [--text] [--klappe] [--en] [--zeit=sekunden]
 import { createServer } from 'node:http';
 import { readFile, mkdir } from 'node:fs/promises';
 import { createRequire } from 'node:module';
@@ -15,7 +15,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   const [id, ziel, ...o] = process.argv.slice(2), hat = (n) => o.includes('--' + n), wert = (n) => o.find((x) => x.startsWith(`--${n}=`))?.split('=').slice(1).join('=');
   await mkdir(ziel, { recursive: true });
   const { s, url } = await diene(), { chromium } = ladePlaywright(), b = await chromium.launch(STARTE);
-  const gr = hat('handy') ? { width: 390, height: 780 } : hat('mittel') ? { width: 720, height: 860 } : { width: 1280, height: 800 }, name = [id, hat('handy') ? 'handy' : hat('mittel') ? 'mittel' : 'gross', hat('dunkel') && 'dunkel', wert('modus'), hat('en') && 'en', hat('text') && 'text', wert('name')].filter(Boolean).join('-');
+  const gr = hat('handy') ? { width: 390, height: 780 } : hat('quer') ? { width: 844, height: 390 } : hat('mittel') ? { width: 720, height: 860 } : { width: 1280, height: 800 }, name = [id, hat('handy') ? 'handy' : hat('quer') ? 'quer' : hat('mittel') ? 'mittel' : 'gross', hat('dunkel') && 'dunkel', wert('modus'), hat('en') && 'en', hat('text') && 'text', wert('name')].filter(Boolean).join('-');
   const c = await b.newContext({ viewport: gr, colorScheme: 'light', reducedMotion: 'reduce', locale: 'de-DE' }), p = await c.newPage(), meld = [];
   p.on('pageerror', (e) => meld.push('SEITENFEHLER ' + e.message)); p.on('console', (m) => { if (['error', 'warning'].includes(m.type()) && !/GPU stall|GL Driver/.test(m.text())) meld.push(m.type() + ' ' + m.text().slice(0, 600)); });
   await p.goto(url + (hat('en') ? '?lang=en#' : '#') + id); await p.waitForFunction(() => window.buch3d?.bereit, null, { timeout: 45000 }).catch((e) => meld.push('NICHT BEREIT ' + e.message));

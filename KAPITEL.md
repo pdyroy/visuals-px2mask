@@ -84,6 +84,6 @@ Höchstens etwa 160 Zeichenaufrufe (`draws` in der Ausgabe von `tests/bild.mjs`)
 
 ```
 node --test "tests/*.test.mjs"
-node tests/bild.mjs <id> <zielordner> [--handy|--mittel] [--en] [--dunkel] [--modus=figur] [--setze=regler:wert,regler:wert] [--demo=sekunden] [--klappe] [--text]
+node tests/bild.mjs <id> <zielordner> [--handy|--quer|--mittel] [--en] [--dunkel] [--modus=figur] [--setze=regler:wert,regler:wert] [--demo=sekunden] [--klappe] [--text]
 ```
 Das Bild wirklich ansehen: Buchansicht, `--modus=figur`, `--dunkel`, `--handy`, dazu beide Enden der Regler.

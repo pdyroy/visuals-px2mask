@@ -25,6 +25,8 @@ let buch, texte, szene = null, kit = null, p = {}, nachRegler = () => {}, schmut
 const kap = () => fassung(KAPITEL[z.nr]), liste = () => KAPITEL.slice(1).map(fassung);
 const merk = (nr = z.nr) => (z.je[nr] ||= { p: Object.fromEntries((KAPITEL[nr].regler || []).map((r) => [r.id, r.wert])), wahl: -1, offen: false, geschafft: speicher.lies('geschafft', []).includes(KAPITEL[nr].id) });
 const breit = () => innerWidth >= 1000;
+/** Handy quer: Bedienfeld und Text stehen rechts neben der Figur, gleiche Bedingung wie in buch.css */
+const quer = () => matchMedia('(min-width:560px) and (max-width:999px) and (max-height:520px)').matches;
 
 /* ---------- Bühne ---------- */
 function baueSzene() {
@@ -98,7 +100,8 @@ async function gehe(nr, { sofort = false } = {}) {
 const standard = () => (breit() && !z.blatt ? 'buch' : 'figur');
 function messe() {
   const d = $('dock').getBoundingClientRect(), W = innerWidth, H = innerHeight, f = { x: 10, y: 10, b: W - 20, h: Math.max(160, d.top - 18) };
-  if (z.blatt && W >= 900) { f.x = 494; f.b = W - 506; } else if (z.blatt) f.h = Math.max(140, H * 0.38 - 16);
+  if (quer()) { f.b = (z.blatt ? $('blatt').getBoundingClientRect().left : d.left) - 20; f.h = H - 20; }
+  else if (z.blatt && W >= 900) { f.x = 494; f.b = W - 506; } else if (z.blatt) f.h = Math.max(140, H * 0.38 - 16);
   buch.frei = f;
 }
 const blick = (modus) => (modus === 'figur' ? kap().kamera : modus === 'buch' ? kap().buchblick : null) || {};
@@ -111,7 +114,7 @@ function fuelleText() { const m = merk(), k = kap(), a = $('artikel'); a.innerHT
 function text(an = !z.blatt) {
   z.blatt = an; $('blatt').hidden = !an; for (const a of ['aria-pressed', 'aria-expanded']) $('bText').setAttribute(a, an);
   if (an) { fuelleText(); $('blatt').scrollTop = 0; $('blatt').querySelector('.zu').focus({ preventScroll: true }); }
-  $('dock').style.cssText = an && innerWidth >= 900 ? 'left:auto;right:12px;translate:none;width:calc(100% - 506px)' : ''; ansicht(standard());
+  $('dock').style.cssText = an && innerWidth >= 900 && !quer() ? 'left:auto;right:12px;translate:none;width:calc(100% - 506px)' : ''; ansicht(standard());
 }
 function verzeichnis(an) {
   $('inhalt').hidden = !an; if (!an) { $('bInhalt').focus(); return; }

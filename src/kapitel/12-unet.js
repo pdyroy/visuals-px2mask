@@ -55,7 +55,7 @@ export default {
     { text: 'Ein Netz ohne Brücken, genauso lange gelernt. Es findet die Kerne, aber die Ränder werden klotzig.', dauer: 7, p: { netz: 'ohne' } },
     { text: 'Rauschen macht beiden zu schaffen. Außerhalb dessen, was sie gelernt haben, raten Netze.', dauer: 6, p: { netz: 'skip', rauschen: 0.18 } },
   ],
-  kamera: { hoehe: 34, drehung: -4, breite: 21, oben: 6 },
+  kamera: { hoehe: 34, drehung: 0, breite: 21, oben: 6 },
   quellen: [
     { titel: 'Ronneberger, Fischer & Brox 2015: U-Net', url: 'https://arxiv.org/abs/1505.04597' },
     { titel: 'nnU-Net (Quelltext und Anleitung)', url: 'https://github.com/MIC-DKFZ/nnUNet' },
