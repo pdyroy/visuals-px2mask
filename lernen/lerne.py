@@ -1,6 +1,7 @@
 """Lernt die kleinen Netze des Buchs auf gerechneten Zellbildern (JAX, nur CPU).
 
-python lernen/lerne.py <netz> <ordner mit a.bin b.bin v.bin> <sekunden> [weiter]
+python lernen/lerne.py <netz> <ordner mit a.bin b.bin v.bin> <dauer> [weiter]
+dauer: 600 sind Sekunden, 1500x sind Schritte (für einen fairen Vergleich von skip und ohne).
 weiter: fängt mit den Gewichten aus <ordner>/<netz>.json an.
 netz: skip, ohne, klick, maske. Schreibt <ordner>/<netz>.json mit Gewichten als Bytes und einer Probe zum Vergleich mit src/netz.js
 """
@@ -8,7 +9,7 @@ import base64, json, sys, time
 import numpy as np, jax, jax.numpy as jnp
 from jax import lax
 
-NAME, ORDNER, DAUER = sys.argv[1], sys.argv[2], float(sys.argv[3])
+NAME, ORDNER, DAUER, ZAEHLT = sys.argv[1], sys.argv[2], float(sys.argv[3].rstrip('x')), sys.argv[3].endswith('x')
 rng = np.random.default_rng(0)
 
 def lies(*namen):
@@ -120,7 +121,7 @@ def schritt(p, m, v, i, rate, s):
     m = {k: 0.9 * m[k] + 0.1 * g[k] for k in p}; v = {k: 0.999 * v[k] + 0.001 * g[k] ** 2 for k in p}
     return {k: p[k] - rate * (m[k] / (1 - 0.9 ** i)) / (jnp.sqrt(v[k] / (1 - 0.999 ** i)) + 1e-8) for k in p}, m, v, l
 m = {k: jnp.zeros_like(x) for k, x in P.items()}; v = dict(m); i = 0; kurve = KURVE; schritt(P, m, v, 1, 0.0, stapel()); los = time.time(); lv = jax.jit(verlust)
-while (t := (time.time() - los) / DAUER) < 1:
+while (t := (i if ZAEHLT else time.time() - los) / DAUER) < 1:
     i += 1; rate = 3e-3 * min(1, i / 100) * (0.5 + 0.5 * np.cos(np.pi * t)) + 1e-5; P, m, v, l = schritt(P, m, v, i, rate, stapel())
     if i % 100 == 0: kurve.append([SCHON + i, round(float(l), 4), round(float(lv(P, pruef)), 4)]); (i % 500 == 0) and print(NAME, kurve[-1], f'{t:.0%}', flush=True)
 

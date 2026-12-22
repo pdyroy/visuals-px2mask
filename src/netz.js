@@ -1,5 +1,6 @@
 // Kleine neuronale Netze, die im Browser rechnen. Ein Tensor ist {k, b, h, d}: k Kanäle, jeder b x h, Werte Kanal für Kanal.
 // Die Gewichte in gewichte.js wurden mit lernen/lerne.py auf gerechneten Zellbildern gelernt.
+import { wende, komponenten, wasserscheide } from './rechnen.js';
 export const tensor = (k, b, h, d = new Float32Array(k * b * h)) => ({ k, b, h, d });
 export const ausBild = (bild) => tensor(1, bild.b, bild.h, Float32Array.from(bild.d));
 /** Ein Kanal als Bild {b, h, d} */
@@ -7,13 +8,20 @@ export const kanal = (t, i) => ({ b: t.b, h: t.h, d: t.d.subarray(i * t.b * t.h,
 
 /** Faltungsschicht mit Rand aus Nullen. g: Gewichte [aus][ein][kern][kern] hintereinander, v: Bias je Ausgang; schaltet wie jede CNN-Bibliothek den Kernel nicht um */
 export function faltung(t, g, v, { kern = 3, dehnung = 1 } = {}) {
-  const { k, b, h, d } = t, n = v.length, r = (kern - 1) / 2, o = tensor(n, b, h);
+  const { k, b, h } = t, n = v.length, r = (kern - 1) / 2 * dehnung, o = tensor(n, b, h), B = b + 2 * r, q = t.d;
+  // Eingabe mit Nullrand, dann läuft die innere Schleife ohne Abfragen
+  let d = q; if (r) { d = new Float32Array(k * B * (h + 2 * r)); for (let e = 0; e < k; e++) for (let y = 0; y < h; y++) d.set(q.subarray((e * h + y) * b, (e * h + y + 1) * b), (e * (h + 2 * r) + y + r) * B + r); }
   for (let a = 0; a < n; a++) {
     const ziel = o.d.subarray(a * b * h, (a + 1) * b * h); ziel.fill(v[a]);
-    for (let e = 0; e < k; e++) for (let j = 0; j < kern; j++) for (let i = 0; i < kern; i++) {
-      const w = g[((a * k + e) * kern + j) * kern + i]; if (!w) continue;
-      const dy = (j - r) * dehnung, dx = (i - r) * dehnung, y0 = Math.max(0, -dy), y1 = Math.min(h, h - dy), x0 = Math.max(0, -dx), x1 = Math.min(b, b - dx), q0 = e * b * h;
-      for (let y = y0; y < y1; y++) { const z = y * b, q = q0 + (y + dy) * b + dx; for (let x = x0; x < x1; x++) ziel[z + x] += w * d[q + x]; }
+    for (let e = 0; e < k; e++) {
+      const w = (a * k + e) * kern * kern, start = e * (h + 2 * r) * B;
+      if (kern === 1) { const f = g[w]; for (let i = 0; i < b * h; i++) ziel[i] += f * d[start + i]; continue; }
+      if (kern !== 3) throw new Error('nur 1 x 1 und 3 x 3');
+      const g0 = g[w], g1 = g[w + 1], g2 = g[w + 2], g3 = g[w + 3], g4 = g[w + 4], g5 = g[w + 5], g6 = g[w + 6], g7 = g[w + 7], g8 = g[w + 8], s1 = dehnung, s2 = 2 * dehnung;
+      for (let y = 0; y < h; y++) {
+        const z = y * b, p = start + y * B, m = p + s1 * B, u = p + s2 * B;
+        for (let x = 0; x < b; x++) ziel[z + x] += g0 * d[p + x] + g1 * d[p + x + s1] + g2 * d[p + x + s2] + g3 * d[m + x] + g4 * d[m + x + s1] + g5 * d[m + x + s2] + g6 * d[u + x] + g7 * d[u + x + s1] + g8 * d[u + x + s2];
+      }
     }
   }
   return o;
@@ -118,4 +126,15 @@ export function autoencoder(bild, w, zu = []) {
   const merkmale = norm(t, T, D, w.n, w.nb), roh = mal(merkmale, T, D, w.aus, w.ausb), aus = { b: 64, h: 64, d: new Float32Array(4096) };
   for (let i = 0; i < T; i++) for (let q = 0; q < 64; q++) aus.d[((i >> 3) * 8 + (q >> 3)) * 64 + (i & 7) * 8 + (q & 7)] = roh[i * 64 + q] / 4 + 0.3;
   return { aus, roh, merkmale, blick };
+}
+
+/* ---------- Vom Netz zur Maske ---------- */
+/**
+ * Liest die Ausgabe von skip oder ohne: Kern dort, wo der Grund weniger als halb wahrscheinlich ist, und jede Insel sicherer Kernpixel
+ * (Klasse 1 über 0,5) wird Quelle einer Wasserscheide. Gibt {maske, marken, n, grund, grenze} zurück
+ */
+export function lies(aus) {
+  const p = softmax(aus, 0, 3), { b, h } = aus, grund = kanal(p, 0), innen = kanal(p, 1), maske = wende(grund, (v) => (v < 0.5 ? 1 : 0), Uint8Array);
+  const quellen = komponenten(wende(innen, (v) => (v > 0.5 ? 1 : 0), Uint8Array), 4), m = wasserscheide(wende(innen, (v) => 1 - v), quellen.marken, maske);
+  return { maske, marken: { b, h, d: m.marken.d }, n: quellen.n, grund, grenze: kanal(p, 2) };
 }
