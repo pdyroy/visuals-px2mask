@@ -27,7 +27,7 @@ export default {
     ['Seitenverbindung', 'Brücke zwischen Hinweg und Rückweg auf gleicher Stufe, englisch skip connection.'],
     ['Grenzklasse', 'Pixel zwischen zwei Kernen sind eine eigene Klasse und zählen beim Lernen fünffach.'],
   ],
-  grenze: 'Dieses Netz hat drei Stufen und rund 30 000 Gewichte, gelernt an gerechneten Bildern. Das Original von 2015 hat fünf Stufen und rund 31 Millionen. Ohne Brücken zu lernen ist möglich, doch die Ränder bleiben grob.',
+  grenze: 'Dieses Netz hat drei Stufen und rund 30 000 Gewichte, gelernt an gerechneten Bildern. Das Original von 2015 hat fünf Stufen und rund 31 Millionen. Ohne Brücken zu lernen ist möglich, doch am Rand gibt es mehr Fehler.',
   frage: {
     text: 'Das U-Net von 2015 macht aus 572 × 572 Pixeln eine Maske mit 388 × 388. Warum ist sie kleiner?',
     antworten: [{ t: 'Weil das Pooling drei von vier Werten verwirft' }, { t: 'Weil die Brücken den Rand abschneiden' }, { t: 'Weil jede Faltung ohne Rand außen Pixel verliert', richtig: true }],
@@ -52,8 +52,8 @@ export default {
   demo: [
     { text: 'Links das Bild. Zwei Faltungen, verkleinern, wieder zwei Faltungen: Es geht hinunter bis 16 × 16 Pixel.', dauer: 7, p: { netz: 'skip', d: 16, rauschen: 0.05 }, kamera: { drehung: -14 } },
     { text: 'Rechts geht es wieder hinauf. Die Brücken bringen die feinen Karten vom Hinweg mit.', dauer: 6, kamera: { drehung: 12 } },
-    { text: 'Ein Netz ohne Brücken, genauso lange gelernt. Es findet die Kerne, aber die Ränder werden klotzig.', dauer: 7, p: { netz: 'ohne' } },
-    { text: 'Rauschen macht beiden zu schaffen. Außerhalb dessen, was sie gelernt haben, raten Netze.', dauer: 6, p: { netz: 'skip', rauschen: 0.18 } },
+    { text: 'Ein Netz ohne Brücken, genauso lange gelernt. Es findet alle Kerne, macht am Rand aber rund doppelt so viele Fehler.', dauer: 7, p: { netz: 'ohne' } },
+    { text: 'Gelernt wurde nur bis Rauschen 0,09. Darüber raten beide Netze, und der Vorsprung der Brücken schwindet.', dauer: 6, p: { netz: 'skip', rauschen: 0.18 } },
   ],
   kamera: { hoehe: 34, drehung: 0, breite: 21, oben: 6 },
   quellen: [
@@ -70,7 +70,7 @@ export default {
       ['Skip connection', 'Bridge between the way down and the way up on the same level.'],
       ['Border class', 'Pixels between two nuclei are a class of their own and count five times in training.'],
     ],
-    grenze: 'This network has three levels and about 30,000 weights, trained on computed images. The original from 2015 has five levels and about 31 million. Training without bridges is possible, but the edges stay coarse.',
+    grenze: 'This network has three levels and about 30,000 weights, trained on computed images. The original from 2015 has five levels and about 31 million. Training without bridges is possible, but there are more errors at the edges.',
     frage: {
       text: 'The 2015 U-Net turns 572 × 572 pixels into a mask of 388 × 388. Why is it smaller?',
       antworten: ['Because pooling throws away three of four values', 'Because the bridges cut off the border', 'Because each convolution without padding loses pixels'],
@@ -82,8 +82,8 @@ export default {
     demo: [
       'The image is on the left. Two convolutions, shrink, two more convolutions: down it goes to 16 × 16 pixels.',
       'On the right it goes up again. The bridges bring along the fine maps from the way down.',
-      'A network without bridges, trained for just as long. It finds the nuclei, but the edges turn blocky.',
-      'Noise troubles both. Outside of what they have learned, networks guess.',
+      'A network without bridges, trained for just as long. It finds every nucleus but makes about twice as many errors at the edges.',
+      'Training only went up to noise 0.09. Beyond that both networks guess, and the lead of the bridges fades.',
     ],
     quellen: ['Ronneberger, Fischer & Brox 2015: U-Net', 'nnU-Net (source code and documentation)'],
   },
