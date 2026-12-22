@@ -55,10 +55,9 @@ export default {
   demo: [
     { text: 'Links ist das Licht glatt. In der Mitte misst jedes Pixel einmal, rechts bleibt davon eine Tabelle übrig.', dauer: 6, p: { a: 80, t: 250, bit: 8 } },
     { text: 'Die Pixel wachsen. Sobald keine zwei mehr auf den Abstand passen, werden aus zwei Punkten einer.', dauer: 7, p: { a: 200 } },
-    { text: 'Wieder feine Pixel, aber kaum Licht: Die Zählung schwankt, der blasse Fleck vorn geht unter.', dauer: 7, p: { a: 80, t: 14 }, kamera: { hoehe: 30, drehung: 8 } },
+    { text: 'Wieder feine Pixel, aber kaum Licht: Die Zählung schwankt, der blasse Fleck vorn geht unter.', dauer: 7, p: { a: 80, t: 14 } },
     { text: 'Viel Licht, aber nur 1 Bit: Es gibt nur noch 0 und 1. Der blasse Fleck wird zu 0, obwohl er gut belichtet war.', dauer: 7, p: { t: 2000, bit: 1 } },
   ],
-  kamera: { hoehe: 34, drehung: -5, breite: 20.4, oben: 5.5 },
   quellen: [
     { titel: 'Bankhead: Introduction to Bioimage Analysis, Noise', url: 'https://bioimagebook.github.io/chapters/3-fluorescence/3-formation_noise/formation_noise.html' },
     { titel: 'Bankhead: Types & bit-depths', url: 'https://bioimagebook.github.io/chapters/1-concepts/3-bit_depths/bit_depths.html' },

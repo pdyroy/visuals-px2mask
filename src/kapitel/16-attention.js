@@ -62,11 +62,10 @@ export default {
   aufgabe: { text: 'Finde Kachel und Kopf, bei denen über 40 % des Blicks auf eine einzige Kachel fallen.', geschafft: (p) => spitze(p) > 0.4, lob: 'Gefunden. So scharf schauen hier nur frühe Köpfe, meist auf sich selbst oder eine Nachbarkachel. Vorgegeben hat das niemand, das Netz hat es so gelernt.' },
   demo: [
     { text: 'Letzter Block: Von diesem Kern geht der Blick durch das ganze Bild und landet vor allem auf anderen Kernen.', dauer: 6, p: { x: 5, y: 5, block: '3', kopf: '2' } },
-    { text: 'Erster Block, zweiter Kopf: Er liest die Nachbarn rechts. In der Tabelle wird daraus eine Linie an der Diagonale.', dauer: 7, p: { x: 4, y: 3, block: '1', kopf: '2' }, kamera: { hoehe: 40, drehung: 8 } },
+    { text: 'Erster Block, zweiter Kopf: Er liest die Nachbarn rechts. In der Tabelle wird daraus eine Linie an der Diagonale.', dauer: 7, p: { x: 4, y: 3, block: '1', kopf: '2' } },
     { text: 'Der dritte Kopf liest nach unten, der vierte nach oben. Zusammen lesen sie rundum, fast wie ein Kernel.', dauer: 6, p: { kopf: '3' } },
-    { text: 'Die farbige Zeile rechts ist der Blick der gewählten Kachel. Ihre Säulen sind genauso hoch wie die Bögen.', dauer: 6, p: { x: 7, y: 7, block: '3', kopf: '2' }, kamera: { hoehe: 30, drehung: -12 } },
+    { text: 'Die farbige Zeile rechts ist der Blick der gewählten Kachel. Ihre Säulen sind genauso hoch wie die Bögen.', dauer: 6, p: { x: 7, y: 7, block: '3', kopf: '2' } },
   ],
-  kamera: { hoehe: 42, drehung: 0, breite: 20.8, oben: 5 },
   quellen: [
     { titel: 'Vaswani et al. 2017: Attention Is All You Need', url: 'https://arxiv.org/abs/1706.03762' },
     { titel: 'Dosovitskiy et al. 2021: An Image is Worth 16x16 Words', url: 'https://arxiv.org/abs/2010.11929' },

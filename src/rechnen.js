@@ -179,7 +179,7 @@ export function instanzen(a, wahr, grenze = 0.5) {
   const tp = treffer.length, n = na.size + nw.size - tp; return { tp, fp: na.size - tp, fn: nw.size - tp, ap: n ? tp / n : 1, treffer, gefunden: na.size, wahr: nw.size };
 }
 
-/* ---------- Zahlen in der Sprache des Buchs ---------- */
+/* ---------- Zahlen in der jetzigen Sprache ---------- */
 /** Tausender trennt im Deutschen ein schmales geschütztes Leerzeichen, im Englischen ein Komma */
 const lies = (x, o) => { const t = x.toLocaleString(ort(), { useGrouping: 'min2', ...o }).replace('-', '−'); return sag(t.replace(/\./g, '\u202f'), t); };
 /** Zahl mit fester Zahl von Nachkommastellen */

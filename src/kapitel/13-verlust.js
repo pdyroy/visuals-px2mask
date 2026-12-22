@@ -52,11 +52,10 @@ export default {
   aufgabe: { text: 'Verfehle das Objekt ganz und erreiche trotzdem mehr als 97 % Genauigkeit.', geschafft: (p) => { const q = rechne(p); return q.tp === 0 && q.genau > 0.97; }, lob: 'Kein einziger Treffer, und doch sind über 97 % der Pixel richtig: Fast alles ist Hintergrund. IoU und Dice stehen auf 0.' },
   demo: [
     { text: 'Vorhersage und Wahrheit decken sich. Jedes Pixel des Objekts ist ein Treffer, IoU und Dice sind 1.', dauer: 6, p: { s: 0, rp: 12, r: 12 } },
-    { text: 'Verrutscht die Vorhersage, gehen Treffer verloren. Dice zählt sie doppelt und sinkt langsamer als IoU.', dauer: 7, p: { s: 9 }, kamera: { hoehe: 40, drehung: -14 } },
-    { text: 'Ein kleines Objekt, ganz verfehlt. Die Genauigkeit bleibt über 98 %, denn fast alles ist Hintergrund.', dauer: 7, p: { s: 8, rp: 3, r: 3 }, kamera: { hoehe: 30, drehung: 12 } },
+    { text: 'Verrutscht die Vorhersage, gehen Treffer verloren. Dice zählt sie doppelt und sinkt langsamer als IoU.', dauer: 7, p: { s: 9 } },
+    { text: 'Ein kleines Objekt, ganz verfehlt. Die Genauigkeit bleibt über 98 %, denn fast alles ist Hintergrund.', dauer: 7, p: { s: 8, rp: 3, r: 3 } },
     { text: 'Zu groß gemalt: Kein Pixel des Objekts fehlt, trotzdem sinken IoU und Dice durch die falschen Pixel.', dauer: 7, p: { s: 0, rp: 16, r: 10 } },
   ],
-  kamera: { hoehe: 33, drehung: -6, breite: 20.4, oben: 8.2 },
   quellen: [
     { titel: 'Maier-Hein, Reinke et al. 2024: Metrics Reloaded', url: 'https://www.nature.com/articles/s41592-023-02151-z' },
     { titel: 'MONAI: DiceLoss', url: 'https://pypi.org/project/monai/1.6.2/' },

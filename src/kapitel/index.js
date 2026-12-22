@@ -1,4 +1,4 @@
-// Reihenfolge des Buchs. Jedes Kapitel ist ein eigenes Modul, siehe KAPITEL.md
+// Reihenfolge der Kapitel. Jedes ist ein eigenes Modul, siehe KAPITEL.md
 import titel from './00-titel.js';
 import pixel from './01-pixel.js';
 import schwelle from './02-schwelle.js';

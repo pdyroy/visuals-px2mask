@@ -62,11 +62,10 @@ export default {
   aufgabe: { text: 'Am Ende sollen genau zwei Objekte übrig sein, mit höchstens 10 % weniger Fläche.', geschafft: (p) => { const r = rechne(p); return r.k.n === 2 && Math.abs(r.flaeche / FLAECHE - 1) <= 0.1; }, lob: 'Öffnen räumt Krümel und Brücke weg und gibt den Kernen ihre Größe zurück. Was beim Schrumpfen ganz verschwand, kommt nicht wieder.' },
   demo: [
     { text: 'Schrumpfen: Ein Pixel bleibt nur, wenn die Schablone dort ganz aufliegt. Am Rand hängt sie über.', dauer: 7, p: { op: 'schrumpfen', r: 2, weg: N - 1 } },
-    { text: 'Öffnen lässt danach wieder wachsen. Krümel und Brücke sind weg, die Kerne haben fast ihre alte Form.', dauer: 6, p: { op: 'oeffnen' }, kamera: { hoehe: 40, drehung: 8 } },
+    { text: 'Öffnen lässt danach wieder wachsen. Krümel und Brücke sind weg, die Kerne haben fast ihre alte Form.', dauer: 6, p: { op: 'oeffnen' } },
     { text: 'Schließen prüft den Hintergrund. In die Löcher passt die Schablone nicht hinein, also werden sie gefüllt.', dauer: 7, p: { op: 'schliessen', weg: 15 * NX + 11 } },
-    { text: 'Wachsen mit großem Radius: Auch die Krümel wachsen, und alles verschmilzt zu einem Objekt.', dauer: 7, p: { op: 'wachsen', r: 4, weg: N - 1 }, kamera: { hoehe: 34, drehung: -8 } },
+    { text: 'Wachsen mit großem Radius: Auch die Krümel wachsen, und alles verschmilzt zu einem Objekt.', dauer: 7, p: { op: 'wachsen', r: 4, weg: N - 1 } },
   ],
-  kamera: { hoehe: 38, drehung: -5, breite: 20.6, oben: 5.2 },
   quellen: [
     { titel: 'OpenCV: Morphological Transformations', url: 'https://github.com/opencv/opencv/blob/4.x/doc/py_tutorials/py_imgproc/py_morphological_ops/py_morphological_ops.markdown' },
     { titel: 'scikit-image: footprints (Quelltext)', url: 'https://github.com/scikit-image/scikit-image/blob/v0.26.0/src/skimage/morphology/footprints.py' },

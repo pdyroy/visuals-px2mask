@@ -70,11 +70,10 @@ export default {
   aufgabe: { text: 'Mach die Kerne heller als gelernt, also über 0,8, und halte den Dice-Wert trotzdem über 0,95.', geschafft: (p) => p.hell > 0.81 && zahlen(p).dice > 0.95, lob: 'Außerhalb der Lernbilder kann es gut gehen. Wissen kannst du es erst, wenn du an solchen Bildern misst, nicht an Kacheln aus dem Training.' },
   demo: [
     { text: 'Mitten zwischen den Lernbildern: Das Netz trifft fast jedes Pixel. Ein Test nur hier sagt über den Rest nichts.', dauer: 7, p: { r: 7, hell: 0.6, rau: 0.05 } },
-    { text: 'Ein schlechtes Präparat: wenig Licht, viel Rauschen. Solche Bilder hat das Netz nie gesehen, die Fläche fällt ab.', dauer: 7, p: { hell: 0.26, rau: 0.3 }, kamera: { hoehe: 28, drehung: -20 } },
-    { text: 'Viel heller als gelernt geht gut. Verlassen kannst du dich darauf erst, wenn du es gemessen hast.', dauer: 6, p: { hell: 1, rau: 0.05 }, kamera: { hoehe: 38, drehung: 6 } },
+    { text: 'Ein schlechtes Präparat: wenig Licht, viel Rauschen. Solche Bilder hat das Netz nie gesehen, die Fläche fällt ab.', dauer: 7, p: { hell: 0.26, rau: 0.3 } },
+    { text: 'Viel heller als gelernt geht gut. Verlassen kannst du dich darauf erst, wenn du es gemessen hast.', dauer: 6, p: { hell: 1, rau: 0.05 } },
     { text: 'Sehr kleine Kerne kommen in keinem Lernbild vor. Die Nadeln sind weg, die ganze Landschaft sinkt.', dauer: 8, p: { r: 2, hell: 0.6 } },
   ],
-  kamera: { hoehe: 34, drehung: -8, breite: 21, oben: 7 },
   quellen: [
     { titel: 'Yagis et al. 2021: Data leakage in brain MRI', url: 'https://pmc.ncbi.nlm.nih.gov/articles/PMC8604922' },
     { titel: 'scikit-learn: GroupKFold', url: 'https://pypi.org/project/scikit-learn/1.10.0/' },

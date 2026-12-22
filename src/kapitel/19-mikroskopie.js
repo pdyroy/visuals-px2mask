@@ -74,11 +74,10 @@ export default {
   aufgabe: { text: 'Kerne mit höchstens 8 px: Erreiche AP ≥ 0,7 bei einer Schwelle von mindestens 0,6.', geschafft: (p) => p.d <= 8 && p.tau >= 0.6 && zaehle(p).ap >= 0.7, lob: 'Dasselbe Netz, nur passt die Eingabe jetzt zu dem, was es gelernt hat. Bei Cellpose stellst du das mit dem Parameter diameter ein.' },
   demo: [
     { text: 'Zwölf Kerne, im Mittel nur 7 px breit. Das Netz legt eine Maske über mehrere Nachbarn, etwa die Hälfte geht verloren.', dauer: 7, p: { ein: 'roh', d: 7, tau: 0.5 } },
-    { text: 'Dasselbe Bild, auf Lerngröße gebracht. Die Masken steigen durch die Ebene, am Netz hat sich nichts geändert.', dauer: 7, p: { ein: 'gross' }, kamera: { hoehe: 28, drehung: 10 } },
+    { text: 'Dasselbe Bild, auf Lerngröße gebracht. Die Masken steigen durch die Ebene, am Netz hat sich nichts geändert.', dauer: 7, p: { ein: 'gross' } },
     { text: 'Eine strenge Schwelle verlangt genaue Ränder. Eine Maske darunter zählt doppelt: als Fehlalarm und als übersehener Kern.', dauer: 7, p: { tau: 0.92 } },
     { text: 'Bei 5 px reicht auch das nicht. Was die Aufnahme nie enthielt, holt kein Vergrößern zurück.', dauer: 6, p: { d: 5, tau: 0.5 } },
   ],
-  kamera: { hoehe: 34, drehung: -5, breite: 20, oben: 4.6 },
   quellen: [
     { titel: 'Cellpose: Modelle und Lerngrößen', url: 'https://github.com/MouseLand/cellpose/blob/main/docs/models.rst' },
     { titel: 'Segment Anything for Microscopy 2 (Vorabdruck 2026)', url: 'https://www.biorxiv.org/content/10.64898/2026.11.12.766082v1' },

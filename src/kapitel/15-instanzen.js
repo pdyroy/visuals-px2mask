@@ -101,12 +101,11 @@ export default {
   },
   aufgabe: { text: 'Schieb die Kerne auf höchstens 11 px zusammen und triff trotzdem alle sechs, mit höchstens 3 Schritten.', geschafft: (p) => p.d <= 11 && p.s <= 3 && rechne(p).tp === 6, lob: 'Sechs Kerne nach so wenigen Schritten, dabei zeigt die Maske nur fünf Flecken. Die Pixel an der Grenze sind Nachbarn, haben aber verschiedene Ziele.' },
   demo: [
-    { text: 'Jedes Pixel der Maske bekommt vom Netz einen Pfeil. An der Grenze zeigen Nachbarn in verschiedene Richtungen.', dauer: 6, p: { art: 'fluss', s: 0, d: 13 }, kamera: { hoehe: 44, drehung: 0 } },
-    { text: 'Schritt für Schritt wandern die Pixel zur Mitte und stapeln sich. Jeder Haufen ist ein Kern.', dauer: 7, p: { s: 20 }, kamera: { hoehe: 26, drehung: -14 } },
-    { text: 'Strahlen: von der Mitte 32 Abstände bis zum Rand. Das passt gut zu runden Kernen.', dauer: 6, p: { art: 'stern' }, kamera: { hoehe: 40, drehung: -6 } },
-    { text: 'Ein Kasten braucht nur vier Zahlen. In seinen Ecken liegt Hintergrund, erst die Maske darin gibt die Form.', dauer: 7, p: { art: 'kasten', d: 11 }, kamera: { hoehe: 34, drehung: 10 } },
+    { text: 'Jedes Pixel der Maske bekommt vom Netz einen Pfeil. An der Grenze zeigen Nachbarn in verschiedene Richtungen.', dauer: 6, p: { art: 'fluss', s: 0, d: 13 } },
+    { text: 'Schritt für Schritt wandern die Pixel zur Mitte und stapeln sich. Jeder Haufen ist ein Kern.', dauer: 7, p: { s: 20 } },
+    { text: 'Strahlen: von der Mitte 32 Abstände bis zum Rand. Das passt gut zu runden Kernen.', dauer: 6, p: { art: 'stern' } },
+    { text: 'Ein Kasten braucht nur vier Zahlen. In seinen Ecken liegt Hintergrund, erst die Maske darin gibt die Form.', dauer: 7, p: { art: 'kasten', d: 11 } },
   ],
-  kamera: { hoehe: 36, drehung: -8, breite: 20.4, oben: 4 },
   quellen: [
     { titel: 'Cellpose (Quelltext und Anleitung)', url: 'https://pypi.org/project/cellpose/4.3/' },
     { titel: 'StarDist (Quelltext und Anleitung)', url: 'https://pypi.org/project/stardist/0.9.2/' },

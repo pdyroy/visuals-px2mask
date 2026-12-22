@@ -1,4 +1,4 @@
-// Kleiner Schriftsatz für Text und Formeln, gleich für Buchseite (Canvas) und HTML.
+// Kleiner Schriftsatz für Text und Formeln, gleich für Matte (Canvas) und HTML.
 // Auszeichnung: *kursiv*  **fett**  tief_gestellt_  hoch^gestellt^  Bruch [[Zähler|Nenner]]
 
 import { sag } from './sprache.js';
@@ -57,9 +57,10 @@ export function klartext(text) {
   return f(zerlege(text));
 }
 
-export const TEXTSCHRIFT = '"STIX Buch", "STIX Two Text", "Times New Roman", serif';
-export const TITELSCHRIFT = '"Altstandard", "Old Standard TT", "Times New Roman", serif';
-const schrift = (s, px, familie) => `${s.i ? 'italic ' : ''}${s.b ? 650 : s.g || 400} ${px}px ${familie}`;
+export const TEXTSCHRIFT = '"Atkinson Matte", "Atkinson Hyperlegible Next", "STIX Buch", system-ui, sans-serif';
+export const FORMELSCHRIFT = '"STIX Buch", "STIX Two Text", "Times New Roman", serif';
+/** Formelzeichen stehen kursiv in der Formelschrift, alles andere in der Textschrift */
+const schrift = (s, px, familie) => (s.i ? `italic ${s.b || s.g > 500 ? 650 : 400} ${px * 1.06}px ${FORMELSCHRIFT}` : `${s.b ? 700 : s.g || 450} ${px}px ${familie}`);
 
 function miss(g, s, px, familie) {
   if (s.bruch) {

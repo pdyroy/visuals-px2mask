@@ -74,11 +74,10 @@ export default {
   aufgabe: { text: 'Such eine andere Referenz, die auch alle acht Kerne findet und keine leere Kachel hebt.', geschafft: (p) => { const q = zaehle(p); return nummer(p) !== 9 && q.kern && q.kerne === 8 && !q.anders; }, lob: 'Ein Beispiel und eine Schwelle genügen für alle acht Kerne. Das Netz hat nie eine Maske gesehen, nur Bilder mit verdeckten Kacheln.' },
   demo: [
     { text: 'Die Hälfte der Kacheln ist verdeckt. Das Netz sieht nur den Rest und ergänzt, was dort liegen könnte.', dauer: 6, p: { anteil: 50, x: 2, y: 2, s: 0.4 } },
-    { text: 'Je mehr verdeckt ist, desto mehr muss es raten. Wo kein Nachbar etwas verrät, bleibt es beim Grau.', dauer: 7, p: { anteil: 85 }, kamera: { hoehe: 42, drehung: 8 } },
-    { text: 'Rechts vergleichen wir Merkmale. Steht die Referenz auf einem Kern, wachsen die meisten anderen Kerne mit.', dauer: 6, p: { anteil: 50, x: 5, y: 5 }, kamera: { hoehe: 34, drehung: -6 } },
+    { text: 'Je mehr verdeckt ist, desto mehr muss es raten. Wo kein Nachbar etwas verrät, bleibt es beim Grau.', dauer: 7, p: { anteil: 85 } },
+    { text: 'Rechts vergleichen wir Merkmale. Steht die Referenz auf einem Kern, wachsen die meisten anderen Kerne mit.', dauer: 6, p: { anteil: 50, x: 5, y: 5 } },
     { text: 'Auf dem Grund kehrt es sich um: Nun steigen die meisten leeren Kacheln. Erst Referenz und Schwelle machen eine Maske.', dauer: 6, p: { x: 8, y: 6 } },
   ],
-  kamera: { hoehe: 40, drehung: 0, breite: 20.8, oben: 5 },
   quellen: [
     { titel: 'He et al. 2021: Masked Autoencoders Are Scalable Vision Learners', url: 'https://arxiv.org/abs/2111.06377' },
     { titel: 'DINOv3: Model Card', url: 'https://github.com/facebookresearch/dinov3/blob/main/MODEL_CARD.md' },

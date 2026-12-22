@@ -55,11 +55,10 @@ export default {
   aufgabe: { text: 'Finde einen Fall, in dem Nachlernen gewinnt, und prüfe so viel, dass die Fehlerrate unter 2 % liegt.', geschafft: (p) => beste(bilder(p), p.s / 100) === WEGE[3] && grenze(wieviel(p)) < 0.02, lob: 'Viele und schwierige Bilder tragen die Einrichtung. Und ab 149 fehlerfreien Stichproben liegt die Fehlerrate mit 95 % Sicherheit unter 2 %.' },
   demo: [
     { text: 'Drei Bilder: Anklicken geht am schnellsten. Jede Einrichtung würde länger dauern als die Arbeit selbst.', dauer: 6, p: { n: 0.5, s: 40, m: 30 } },
-    { text: 'Mehr Bilder verteilen die Einrichtung. Sind sie einfach, gewinnt die Regel mit Schwelle und Wasserscheide.', dauer: 7, p: { n: 1.5, s: 4 }, kamera: { drehung: 10 } },
-    { text: 'Mit der Schwierigkeit wächst die Zeit für Korrekturen. Erst gewinnt das Zellmodell, dann das Nachlernen.', dauer: 7, p: { n: 2.4, s: 85 }, kamera: { hoehe: 26, drehung: -14 } },
+    { text: 'Mehr Bilder verteilen die Einrichtung. Sind sie einfach, gewinnt die Regel mit Schwelle und Wasserscheide.', dauer: 7, p: { n: 1.5, s: 4 } },
+    { text: 'Mit der Schwierigkeit wächst die Zeit für Korrekturen. Erst gewinnt das Zellmodell, dann das Nachlernen.', dauer: 7, p: { n: 2.4, s: 85 } },
     { text: 'Dann die Stichprobe: Kein Fehler in 30 Bildern lässt noch bis zu 9,5 % falsche zu. Für unter 1 % brauchst du 299.', dauer: 7, p: { m: 300 } },
   ],
-  kamera: { hoehe: 34, drehung: -5, breite: 20, oben: 6.6 },
   quellen: [
     { titel: 'Pachitariu & Stringer 2022: Cellpose 2.0', url: 'https://www.nature.com/articles/s41592-022-01663-4' },
     { titel: 'Bungert et al. 2023: Understanding Silent Failures', url: 'https://arxiv.org/abs/2307.14729' },

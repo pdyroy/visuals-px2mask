@@ -60,11 +60,10 @@ export default {
   aufgabe: { text: 'Nimm das Maximum und halte die beiden Zellen auf allen vier Stufen getrennt.', geschafft: (p) => p.art === 'max' && getrennt(p) === 4, lob: 'Die Fuge füllt jetzt einen ganzen Block von 8 Pixeln Breite. In jeder Lage sicher wäre sie erst ab 15 Pixeln, nach den vier Stufen des U-Net von 2015 erst ab 31.' },
   demo: [
     { text: 'Zwei Zellen, dazwischen eine Fuge von 2 Pixeln. Jede Stufe behält aus vier Werten den größten.', dauer: 6, p: { art: 'max', g: 2, x: 14 } },
-    { text: 'Nur ein Pixel weiter liegt die Fuge auf zwei Blöcken. Schon nach der ersten Stufe ist es eine Zelle.', dauer: 6, p: { x: 15 }, kamera: { drehung: -12 } },
+    { text: 'Nur ein Pixel weiter liegt die Fuge auf zwei Blöcken. Schon nach der ersten Stufe ist es eine Zelle.', dauer: 6, p: { x: 15 } },
     { text: 'Der Mittelwert macht die Fuge erst grau, dann verblasst sie auch.', dauer: 6, p: { art: 'mittel' } },
-    { text: 'Dehnung lässt die Karte, wie sie ist, und spreizt nur den Kernel. Die Fuge bleibt, die Rechnung wird teuer.', dauer: 7, p: { art: 'dehnung' }, kamera: { drehung: -2 } },
+    { text: 'Dehnung lässt die Karte, wie sie ist, und spreizt nur den Kernel. Die Fuge bleibt, die Rechnung wird teuer.', dauer: 7, p: { art: 'dehnung' } },
   ],
-  kamera: { hoehe: 34, drehung: -6, breite: 21, oben: 6.4 },
   quellen: [
     { titel: 'CS231n (Stanford): Pooling Layer', url: 'https://github.com/cs231n/cs231n.github.io/blob/master/convolutional-networks.md' },
     { titel: 'Yu & Koltun 2016: Dilated Convolutions', url: 'https://arxiv.org/abs/1511.07122' },

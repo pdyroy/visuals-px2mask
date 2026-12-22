@@ -33,7 +33,7 @@ export default {
     antworten: [{ t: 'Weil das Pooling drei von vier Werten verwirft' }, { t: 'Weil die Brücken den Rand abschneiden' }, { t: 'Weil jede Faltung ohne Rand außen Pixel verliert', richtig: true }],
     warum: '**Wegen der Faltungen ohne Rand.** Jede 3 × 3 Faltung verliert ringsum ein Pixel, und auf den groben Stufen zählt jedes davon bis zu 16-fach: zusammen 184. Das Pooling gleicht der Rückweg wieder aus. Heute füllt man den Rand meist auf, dann sind beide Bilder gleich groß. So auch hier.',
   },
-  abb: 'Echte Merkmalskarten: Fläche ist Bildgröße, Dicke ist Kanalzahl. Von jeder Stufe steht ein Kanal vorn. Zieh die mittleren Kerne zusammen.',
+  abb: 'Echte Merkmalskarten. Von jeder Stufe liegen vier bis sechs Kanäle übereinander. Zieh am Griff im Bild die mittleren Kerne zusammen.',
   regler: [
     { id: 'netz', name: 'Brücken', art: 'wahl', wahl: [['skip', 'mit'], ['ohne', 'ohne']], wert: 'skip' },
     { id: 'd', name: 'Abstand der Kerne', min: 9, max: 22, schritt: 0.5, wert: 16, einheit: 'px', stellen: 1 },
@@ -50,12 +50,11 @@ export default {
   ],
   aufgabe: { text: 'Schieb die Kerne auf höchstens 12,5 px zusammen, sodass das Netz trotzdem alle sechs trifft.', geschafft: (p) => p.d <= 12.5 && rechne(p).tp === 6, lob: 'Sechs von sechs, obwohl sich zwei Kerne deutlich überlappen. Gelernt ist das aus Beispielen, eine Regel dafür hat niemand geschrieben.' },
   demo: [
-    { text: 'Links das Bild. Zwei Faltungen, verkleinern, wieder zwei Faltungen: Es geht hinunter bis 16 × 16 Pixel.', dauer: 7, p: { netz: 'skip', d: 16, rauschen: 0.05 }, kamera: { drehung: -14 } },
-    { text: 'Rechts geht es wieder hinauf. Die Brücken bringen die feinen Karten vom Hinweg mit.', dauer: 6, kamera: { drehung: 12 } },
+    { text: 'Links das Bild. Zwei Faltungen, verkleinern, wieder zwei Faltungen: Es geht hinunter bis 16 × 16 Pixel.', dauer: 7, p: { netz: 'skip', d: 16, rauschen: 0.05 } },
+    { text: 'Rechts geht es wieder hinauf. Die Brücken bringen die feinen Karten vom Hinweg mit.', dauer: 6 },
     { text: 'Ein Netz ohne Brücken, genauso lange gelernt. Es findet alle Kerne, macht am Rand aber rund doppelt so viele Fehler.', dauer: 7, p: { netz: 'ohne' } },
     { text: 'Gelernt wurde nur bis Rauschen 0,09. Darüber raten beide Netze, und der Vorsprung der Brücken schwindet.', dauer: 6, p: { netz: 'skip', rauschen: 0.18 } },
   ],
-  kamera: { hoehe: 34, drehung: 0, breite: 21, oben: 6 },
   quellen: [
     { titel: 'Ronneberger, Fischer & Brox 2015: U-Net', url: 'https://arxiv.org/abs/1505.04597' },
     { titel: 'nnU-Net (Quelltext und Anleitung)', url: 'https://github.com/MIC-DKFZ/nnUNet' },
@@ -76,7 +75,7 @@ export default {
       antworten: ['Because pooling throws away three of four values', 'Because the bridges cut off the border', 'Because each convolution without padding loses pixels'],
       warum: '**Because of convolutions without padding.** Each 3 × 3 convolution loses one pixel all around, and on the coarse levels each of them counts up to 16 times: 184 in total. The way up makes up for the pooling. Today the border is mostly padded, and both images have the same size. This one does so too.',
     },
-    abb: 'Real feature maps: area is image size, thickness is the number of channels. One channel per level is shown. Push the two central nuclei together.',
+    abb: 'Real feature maps. Each level shows a pile of four to six of its channels. Drag the handle in the image to push the middle nuclei together.',
     regler: { netz: { name: 'Bridges', wahl: { skip: 'with', ohne: 'without' } }, d: { name: 'Distance of nuclei' }, rauschen: { name: 'Noise' } },
     aufgabe: { text: 'Push the nuclei together to 12.5 px or less so that the network still matches all six.', lob: 'Six out of six, although two nuclei clearly overlap. This was learned from examples, nobody wrote a rule for it.' },
     demo: [
@@ -88,39 +87,26 @@ export default {
     quellen: ['Ronneberger, Fischer & Brox 2015: U-Net', 'nnU-Net (source code and documentation)'],
   },
   szene(k, p) {
-    const KIPP = 0.42, E = 3.5 / 64, platten = {}, schau = { skip: {}, ohne: {} };
-    /** Platte mit n x n Pixeln, Mitte unten bei (x, z); Dicke nach Kanalzahl */
-    const platte = (name, n, kan, x, z, h = n * E) => {
-      const d = 0.1 + kan * 0.032, g = k.zeige(k.m.tafel(h, h, { nx: n, ny: n, dicke: d, px: 1.6 })), y = h / 2 * Math.cos(KIPP) + d / 2 * Math.sin(KIPP) + 0.04;
-      g.rotation.x = -KIPP; g.position.set(x, y, z); platten[name] = g; g.halb = h / 2; g.d = d; return g;
-    };
-    const auf = (g, u, v, w = 0) => { const z = g.d / 2 + w; return [g.position.x + u, g.position.y + v * Math.cos(KIPP) + z * Math.sin(KIPP), g.position.z - v * Math.sin(KIPP) + z * Math.cos(KIPP)]; };
-    const ein = platte('ein', 64, 1, -8.3, -3.4), a = platte('a', 64, 8, -4.35, -3.4), b = platte('b', 32, 16, -1.75, -0.2), c = platte('c', 16, 32, 0, 2.1), d = platte('d', 32, 16, 1.75, -0.2), e = platte('e', 64, 8, 4.35, -3.4), aus = platte('aus', 64, 1, 8.3, -3.4), irr = platte('irr', 64, 1, 8, 1.3, 2.6);
-    // Brücken aus Glas auf halber Höhe der Platten
-    const bruecke = (l, r) => { const lang = r.position.x - l.position.x - l.halb - r.halb - 0.16, q = k.zeige(k.t.quader(lang, l.halb * 0.5, 0.16, { glas: true, px: 1.5 })); q.position.set(0, l.position.y, l.position.z); q.rotation.x = -KIPP; return q; };
-    const stege = [bruecke(a, e), bruecke(b, d)];
-    const rand = (g, s) => auf(g, s * g.halb, 0), unten = (g, s) => auf(g, s * g.halb * 0.5, -g.halb), oben = (g, s) => auf(g, s * g.halb * 0.5, g.halb);
-    const wege = [[rand(ein, 1), rand(a, -1)], [unten(a, 1), oben(b, 0)], [unten(b, 1), rand(c, -1)], [rand(c, 1), unten(d, -1)], [oben(d, 0), unten(e, -1)], [rand(e, 1), rand(aus, -1)]];
-    k.zeige(k.t.striche(wege, { px: 1.6 }));
-    const lauf = wege.flat(), kugeln = Array.from({ length: 4 }, () => k.zeige(k.t.kugel(0.13, { ton: 0.9 }))), quer = [[rand(a, 1), rand(e, -1)], [rand(b, 1), rand(d, -1)]], boten = quer.map(() => k.zeige(k.t.kugel(0.13, { ton: 0.9 })));
-    const punkt = (l, f) => { const n = l.length - 1, q = Math.min(n - 1e-6, Math.max(0, f) * n), i = Math.floor(q), t = q - i; return l[i].map((v, w) => v + (l[i + 1][w] - v) * t); };
-    k.schild(sag('Bild', 'Image'), () => auf(ein, -ein.halb * 0.6, ein.halb), { dx: -6, dy: -40 }); k.schild(sag('Maske', 'Mask'), () => auf(aus, aus.halb * 0.6, aus.halb), { dx: 8, dy: -40 });
-    k.schild(sag('16 × 16, 32 Kanäle', '16 × 16, 32 channels'), () => auf(c, 0, -c.halb), { dx: 0, dy: 34 });
-    k.schild(sag('Falsche Pixel', 'Wrong pixels'), () => auf(irr, -irr.halb, 0), { dx: -64, dy: 8 });
-    const steg = k.schild(sag('Brücke', 'Bridge'), () => [0, a.position.y + 0.5, a.position.z], { dx: 0, dy: -58 });
-    const s = platten.ein; k.griff('d', () => { const [u, v] = s.ort(31.5 + p.d / 2, 33); return auf(ein, u, v, 0.1); }, { richtung: [1, 0, 0], proEinheit: 2 / E });
-    /** Der Kanal mit der größten Streuung zeigt am meisten. Einmal gewählt, bleibt er je Netz stehen */
-    const waehle = (netz, name, t) => (schau[netz][name] ??= Array.from({ length: t.k }, (_, i) => { const w = kanal(t, i).d; let m = 0, q = 0; for (const v of w) { m += v; q += v * v; } m /= w.length; return q / w.length - m * m; }).reduce((best, v, i, l) => (v > l[best] ? i : best), 0));
+    const schau = { skip: {}, ohne: {} };
+    /** Die n Kanäle mit der größten Streuung zeigen am meisten. Einmal gewählt, bleiben sie je Netz stehen */
+    const waehle = (netz, name, t, n) => (schau[netz][name] ??= Array.from({ length: t.k }, (_, i) => { const w = kanal(t, i).d; let m = 0, q = 0; for (const v of w) { m += v; q += v * v; } m /= w.length; return [i, q / w.length - m * m]; }).sort((a, b) => b[1] - a[1]).map(([i]) => i)).slice(0, n);
     return {
-      neu() {
-        const { z, n, l } = rechne(p); ein.grau(z.bild); aus.marken(z.bild, l.marken, { deck: 0.75 });
-        irr.marken(wende(z.wahr, (v) => (v ? 0.78 : 0.97)), { b: 64, h: 64, d: Array.from(l.maske.d, (m, i) => (m && !z.wahr.d[i] ? 'falschpositiv' : !m && z.wahr.d[i] ? 'falschnegativ' : 0)) }, { deck: 1, rand: false });
-        for (const name of ['a', 'b', 'c', 'd', 'e']) { const w = kanal(n[name], waehle(p.netz, name, n[name])); let m = 0; for (const v of w.d) m = Math.max(m, v); platten[name].grau(w, { max: m || 1 }); }
-        const mit = p.netz === 'skip'; stege.forEach((q) => { q.visible = mit; }); steg.sichtbar = mit;
-      },
-      bild(t) {
-        kugeln.forEach((q, i) => { q.position.set(...punkt(lauf, (t * 0.09 + i / 4) % 1)); });
-        boten.forEach((q, i) => { q.visible = p.netz === 'skip'; q.position.set(...punkt(quer[i], (t * 0.32 + i * 0.4) % 1)); });
+      male(z) {
+        const { z: zelle, n, l } = rechne(p), h = z.hoch, mit = p.netz === 'skip', karten = {};
+        const stapel = (name, x, y, b, zahl) => { const t = n[name], q = waehle(p.netz, name, t, zahl).map((i) => kanal(t, i)), m = Math.max(...q.map((w) => w.d.reduce((s, v) => Math.max(s, v), 0)), 1e-6); const f = z.stapel(q, { x, y, b, dx: 0.34, dy: -0.34, max: m, gitter: false }); karten[name] = { x, y: f[zahl - 1].y - 0.1, b, h: f[0].y + f[0].h - f[zahl - 1].y + 0.2 }; z.text(`${t.b} × ${t.h}, ${t.k} ${sag('Kanäle', 'channels')}`, f[0].x - 0.1, f[0].y + f[0].h + 0.1 + 17 / z.u, { px: h ? 12 : 13.5, deck: 0.9 }); };
+        if (h) { stapel('a', 0.6, 0.8, 6.2, 4); stapel('b', 0.6, 8.7, 4.8, 5); stapel('c', 7.7, 12.4, 4.6, 6); stapel('d', 14.4, 8.7, 4.8, 5); stapel('e', 13.2, 0.8, 6.2, 4); }
+        else { stapel('a', 6.7, 0.9, 6.2, 4); stapel('b', 7.6, 8.5, 5, 5); stapel('c', 12.7, 13.9, 4.7, 6); stapel('d', 17.6, 8.5, 5, 5); stapel('e', 17.1, 0.9, 6.2, 4); }
+        const { a, b, c, d, e } = karten, y = (q) => q.y + q.h / 2, w = { px: 3 }, luft = 1.1;
+        // Brücken: gestrichelt ist nichts, was fehlt, ist weg
+        if (mit) for (const [q, r, t] of [[a, e, true], [b, d, false]]) { z.pfeil([q.x + q.b + 0.25, y(q)], [r.x - 0.25, y(r)], { farbe: 'papier', px: 7 }); if (t) z.text(sag('Brücke', 'Bridge'), (q.x + q.b + r.x) / 2, y(q) - 0.45, { an: 'mitte', gewicht: 700 }); }
+        const runter = (q, r) => z.pfeil([q.x + q.b - 0.8, q.y + q.h - 0.6], [q.x + q.b - 0.8, r.y - 0.15], w), hoch = (q, r) => z.pfeil([r.x + r.b - 0.8, q.y - 0.15], [r.x + r.b - 0.8, r.y + r.h - 0.6], w);
+        if (h) { runter(a, b); hoch(d, e); z.pfeil([b.x + b.b + 0.2, b.y + b.h - 0.9], [c.x + 0.6, c.y + 1], w); z.pfeil([c.x + c.b + 0.2, c.y + 1], [d.x - 0.2, d.y + d.h - 0.9], w); }
+        else { runter(a, b); hoch(d, e); z.pfeil([b.x + b.b * 0.6, b.y + b.h + luft], [c.x - 0.2, c.y + 1.7], w); z.pfeil([c.x + c.b + 0.2, c.y + 1.7], [d.x + d.b * 0.45, d.y + d.h + luft], w); }
+        // Bild hinein, Maske heraus, darunter was daran falsch ist
+        const u = h ? 4.4 : 5.2, yu = h ? 19.4 : 1.8, ein = z.druck(zelle.bild, { x: h ? 0.6 : 0.5, y: yu, b: u, titel: sag('Bild', 'Image') }), aus = z.leer(64, 64, { x: h ? 7.8 : 24.3, y: yu, b: u, titel: sag('Maske', 'Mask') }); z.marken(aus, l.marken);
+        const irr = z.druck(zelle.wahr, { x: h ? 15 : 22.6, y: h ? yu : 10.4, b: h ? u : 6.9, titel: sag('Falsche Pixel', 'Wrong pixels'), ton: (v) => (v ? 0.66 : 1), gitter: false }), falsch = { b: 64, h: 64, d: Array.from(l.maske.d, (m, i) => (m && !zelle.wahr.d[i] ? 'falschpositiv' : !m && zelle.wahr.d[i] ? 'falschnegativ' : 0)) }; z.marken(irr, falsch, { hebung: 0 });
+        if (!h) { z.pfeil([ein.x + ein.b + 0.3, y(a)], [a.x - 0.15, y(a)], w); z.pfeil([e.x + e.b + 0.15, y(e)], [aus.x - 0.3, y(e)], w); const yl = irr.y + irr.h + 1; z.legende([['falschpositiv', sag('zu viel', 'too much')], ['falschnegativ', sag('fehlt', 'missing')]], irr.x - 0.18, yl); }
+        k.griff('d', ...ein.mitte(33 + p.d / 2 + 12, 33), { proEinheit: 2 / ein.s });
       },
     };
   },

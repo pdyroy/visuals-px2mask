@@ -56,10 +56,9 @@ export default {
   demo: [
     { text: 'Am Start ist die Antwort ein verwischtes Bild mit falschen Kanten. Der Verlust ist hoch.', dauer: 5, p: { rate: 3, schritt: 0, a0: -1 } },
     { text: 'Kleine Lernrate: erst den steilen Hang hinab, dann langsam durchs flache Tal. Der Kernel wird zum Kantenfilter.', dauer: 8, p: { schritt: 30 } },
-    { text: 'Größere Lernrate: Die Schritte springen über das Tal und kommen trotzdem unten an.', dauer: 7, p: { rate: 9, schritt: 14 }, kamera: { drehung: 12 } },
-    { text: 'Über der Grenze landet jeder Schritt höher als der vorige. Der Punkt fliegt aus der Mulde.', dauer: 7, p: { rate: 11.4, schritt: 9 }, kamera: { drehung: 12 } },
+    { text: 'Größere Lernrate: Die Schritte springen über das Tal und kommen trotzdem unten an.', dauer: 7, p: { rate: 9, schritt: 14 } },
+    { text: 'Über der Grenze landet jeder Schritt höher als der vorige. Der Punkt fliegt aus der Mulde.', dauer: 7, p: { rate: 11.4, schritt: 9 } },
   ],
-  kamera: { hoehe: 40, drehung: -6, breite: 21.4, oben: 5 },
   quellen: [
     { titel: 'CS231n (Stanford): Neural Networks Part 3', url: 'https://github.com/cs231n/cs231n.github.io/blob/master/neural-networks-3.md' },
     { titel: 'Rumelhart, Hinton & Williams 1986: Back-propagating errors', url: 'https://doi.org/10.1038/323533a0' },

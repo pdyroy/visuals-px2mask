@@ -59,10 +59,9 @@ export default {
   demo: [
     { text: 'Die Scheibe sinkt. Was herausragt, wird Objekt. Zu tief, und auch der Untergrund taucht auf.', dauer: 7, p: { art: 'fest', g: 0, t: 0.1 } },
     { text: 'Otsu wählt aus dem Histogramm. Ohne Gefälle passt das fast genau, nur das Paar in der Mitte bleibt ein Fleck.', dauer: 6, p: { art: 'otsu', g: 0 } },
-    { text: 'Der Untergrund steigt nach rechts. Links schrumpfen die Kerne, rechts gilt fast alles als Zelle.', dauer: 8, p: { g: 0.45 }, kamera: { hoehe: 26, drehung: 8 } },
-    { text: 'Eine lokale Schwelle rechnet für jedes Pixel mit seiner Umgebung. Die Scheibe steigt mit.', dauer: 7, p: { art: 'lokal' }, kamera: { hoehe: 26, drehung: 8 } },
+    { text: 'Der Untergrund steigt nach rechts. Links schrumpfen die Kerne, rechts gilt fast alles als Zelle.', dauer: 8, p: { g: 0.45 } },
+    { text: 'Eine lokale Schwelle rechnet für jedes Pixel mit seiner Umgebung. Die Scheibe steigt mit.', dauer: 7, p: { art: 'lokal' } },
   ],
-  kamera: { hoehe: 32, drehung: -6, breite: 20.2, oben: 5.5 },
   quellen: [
     { titel: 'Otsu 1979: Threshold Selection from Gray-Level Histograms', url: 'https://cw.fel.cvut.cz/b191/_media/courses/a6m33bio/otsu.pdf' },
     { titel: 'scikit-image: skimage.filters', url: 'https://scikit-image.org/docs/stable/api/skimage.filters.html' },

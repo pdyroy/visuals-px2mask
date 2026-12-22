@@ -62,11 +62,10 @@ export default {
   aufgabe: { text: 'Finde mindestens 95 % des Randes aller drei Kerne, ohne eine einzige falsche Kante.', geschafft: (p) => { const r = rechne(p); return r.gefunden >= 0.95 && r.falsch === 0; }, lob: 'Geschafft. Weniger Glättung holt das Rauschen zurück, mehr Glättung macht den schwachen Kern so flach, dass er unter die Schwelle rutscht.' },
   demo: [
     { text: 'Der Pfeil zeigt bergauf. Je steiler das Relief, desto länger ist er. Auf der Kante hat die Steigung ihren Gipfel.', dauer: 6, p: { sigma: 1, t: 0.08, x: 17, y: 11 } },
-    { text: 'Ohne Glätten sieht jedes Rauschkorn wie eine Kante aus. Überall im Grund entstehen falsche Linien.', dauer: 6, p: { sigma: 0 }, kamera: { hoehe: 38, drehung: 6, oben: 11 } },
+    { text: 'Ohne Glätten sieht jedes Rauschkorn wie eine Kante aus. Überall im Grund entstehen falsche Linien.', dauer: 6, p: { sigma: 0 } },
     { text: 'Zu viel Glätten verflacht auch die echten Kanten. Bei gleicher Schwelle gehen sie verloren.', dauer: 6, p: { sigma: 3 } },
-    { text: 'Wer σ ändert, muss die Schwelle mitziehen. Jetzt ist auch der schwache Kern in der Mitte umrandet.', dauer: 6, p: { sigma: 1.25, t: 0.045, x: 21 }, kamera: { hoehe: 34, drehung: -8 } },
+    { text: 'Wer σ ändert, muss die Schwelle mitziehen. Jetzt ist auch der schwache Kern in der Mitte umrandet.', dauer: 6, p: { sigma: 1.25, t: 0.045, x: 21 } },
   ],
-  kamera: { hoehe: 36, drehung: -6, breite: 20.4, oben: 9 },
   quellen: [
     { titel: 'Canny 1986: A Computational Approach to Edge Detection', url: 'https://doi.org/10.1109/TPAMI.1986.4767851' },
     { titel: 'OpenCV: Canny Edge Detector (Anleitung)', url: 'https://github.com/opencv/opencv/blob/4.x/doc/tutorials/imgproc/imgtrans/canny_detector/canny_detector.markdown' },

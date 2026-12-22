@@ -60,11 +60,10 @@ export default {
   aufgabe: { text: 'Nimm die Maske Kern. Finde in der Dreiergruppe einen Klick, bei dem sich das Netz um über 0,2 überschätzt.', geschafft: (p) => { if (p.maske !== 'kern' || !inGruppe(p)) return false; const t = teil(p); return t.guete - t.iou > 0.2; }, lob: 'Gefunden. Die Schätzung ist eine Meinung des Netzes, keine Messung. Auch eine hohe geschätzte Güte ersetzt keine Prüfung an einer wahren Maske.' },
   demo: [
     { text: 'Ein Klick, eine Landschaft: Was über die Glasebene ragt, gehört zur Maske. Hier ist es der ganze Kern.', dauer: 6, p: { x: 13, y: 14, maske: 'kern' } },
-    { text: 'Die Nadel wandert. Das Bild wird nicht neu gelesen, nur der Dekodierer rechnet für jede Stelle noch einmal.', dauer: 7, p: { x: 34, y: 29 }, kamera: { hoehe: 30, drehung: -14 } },
-    { text: 'Derselbe Klick, eine andere Deutung: Gemeint sein kann auch die Gruppe aus drei Kernen.', dauer: 6, p: { maske: 'gruppe' }, kamera: { hoehe: 30, drehung: 8 } },
+    { text: 'Die Nadel wandert. Das Bild wird nicht neu gelesen, nur der Dekodierer rechnet für jede Stelle noch einmal.', dauer: 7, p: { x: 34, y: 29 } },
+    { text: 'Derselbe Klick, eine andere Deutung: Gemeint sein kann auch die Gruppe aus drei Kernen.', dauer: 6, p: { maske: 'gruppe' } },
     { text: 'Oder alle Kerne im Bild. Welche der drei Antworten du wolltest, weiß das Netz nicht.', dauer: 5, p: { maske: 'alle' } },
   ],
-  kamera: { hoehe: 40, drehung: 0, breite: 20.8, oben: 6 },
   quellen: [
     { titel: 'Kirillov et al. 2023: Segment Anything', url: 'https://arxiv.org/abs/2304.02643' },
     { titel: 'Segment Anything: mask_decoder.py', url: 'https://github.com/facebookresearch/segment-anything/blob/main/segment_anything/modeling/mask_decoder.py' },

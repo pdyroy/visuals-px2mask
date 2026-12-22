@@ -92,10 +92,9 @@ export default {
   demo: [
     { text: 'Eine Schicht: Jeder Wert der Karte hängt von 3 × 3 Pixeln ab. Mehr als eine Kante sieht er nicht.', dauer: 6, p: { schichten: 1, x: 33, y: 30, kanal: 1 } },
     { text: 'Jede weitere Schicht rechnet auf den Karten davor. Von der letzten Karte zurück zum Bild öffnet sich das Blickfeld.', dauer: 8, p: { schichten: 6 } },
-    { text: 'Das Blickfeld wandert mit dem Punkt. Dieselben Gewichte gelten an jeder Stelle des Bildes.', dauer: 6, p: { x: 12, y: 12 }, kamera: { drehung: -18 } },
+    { text: 'Das Blickfeld wandert mit dem Punkt. Dieselben Gewichte gelten an jeder Stelle des Bildes.', dauer: 6, p: { x: 12, y: 12 } },
     { text: 'Andere Kanäle achten auf anderes. Welche Muster sie suchen, hat niemand vorgegeben.', dauer: 7, p: { x: 33, y: 30, kanal: 8 } },
   ],
-  kamera: { hoehe: 34, drehung: -8, breite: 20.6, oben: 8.6 },
   quellen: [
     { titel: 'CS231n (Stanford): Convolutional Networks', url: 'https://github.com/cs231n/cs231n.github.io/blob/master/convolutional-networks.md' },
     { titel: 'Araujo, Norris & Sim 2019: Receptive fields (Rechenprogramm)', url: 'https://github.com/google-research/receptive_field' },

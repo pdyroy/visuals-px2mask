@@ -52,11 +52,10 @@ export default {
   aufgabe: { text: 'Stell das Rauschen auf mindestens 0,15 und bring den Fehler nachher trotzdem unter 0,055.', geschafft: (p) => p.rauschen >= 0.149 && rechne(p).nachher < 0.055, lob: 'Zu schmal lässt Rauschen stehen, zu breit verwischt die Kerne. Das beste *σ* liegt dazwischen und hängt vom Rauschen und von der Größe der Kerne ab.' },
   demo: [
     { text: 'Die Glocke wandert. Nahe Pixel zählen viel, ferne wenig. Heraus kommt jeweils ein Pixel rechts.', dauer: 6, p: { art: 'gauss', sigma: 1.2, x: 25 } },
-    { text: 'Eine breitere Glocke löscht das Rauschen, aber die Kerne zerfließen und der Fehler steigt wieder.', dauer: 7, p: { sigma: 3 }, kamera: { hoehe: 28, drehung: 8 } },
+    { text: 'Eine breitere Glocke löscht das Rauschen, aber die Kerne zerfließen und der Fehler steigt wieder.', dauer: 7, p: { sigma: 3 } },
     { text: 'Das heiße Pixel ist ein einzelner Turm. Der Gaußfilter verteilt ihn nur, es bleibt ein Hügel.', dauer: 7, p: { sigma: 1, rauschen: 0.03, x: HEISS.x + 1 } },
     { text: 'Der Median sortiert und nimmt den mittleren Wert. Der Turm verschwindet spurlos.', dauer: 6, p: { art: 'median' } },
   ],
-  kamera: { hoehe: 32, drehung: -6, breite: 20.4, oben: 6.5 },
   quellen: [
     { titel: 'SciPy: gaussian_filter', url: 'https://docs.scipy.org/doc/scipy/reference/generated/scipy.ndimage.gaussian_filter.html' },
     { titel: 'OpenCV: Image Filtering', url: 'https://docs.opencv.org/5.0/main_modules/imgproc_filter.html' },

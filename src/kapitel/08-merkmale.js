@@ -91,11 +91,10 @@ export default {
   aufgabe: { text: 'Die hellen Tropfen gelten als Zelle. Bring die Überdeckung auf mindestens 0,75.', geschafft: (p) => rechne(p).iou >= 0.75, lob: 'Ein paar Striche auf die Tropfen, und der Raum wird neu geschnitten. Beispiele dort, wo der Wald irrt, helfen mehr als viele gleiche.' },
   demo: [
     { text: 'Jedes gemalte Pixel wird ein Punkt im Raum der Merkmale. Ein einzelner Baum schneidet ihn in Quader.', dauer: 6, p: { n: 60, b: 1, sigma: 1, x: 8 } },
-    { text: 'Viele Bäume, jeder mit anderer Auswahl der Beispiele, stimmen ab. Aus glatten Schnitten werden Stufen.', dauer: 6, p: { b: 40 }, kamera: { hoehe: 28, drehung: -16 } },
-    { text: 'Der Wald irrt bei den Tropfen, die hat er nie gesehen. Also malst du dort weiter.', dauer: 7, p: { n: GEMALT.length }, kamera: { hoehe: 44, drehung: 4 } },
+    { text: 'Viele Bäume, jeder mit anderer Auswahl der Beispiele, stimmen ab. Aus glatten Schnitten werden Stufen.', dauer: 6, p: { b: 40 } },
+    { text: 'Der Wald irrt bei den Tropfen, die hat er nie gesehen. Also malst du dort weiter.', dauer: 7, p: { n: GEMALT.length } },
     { text: 'Ein großer Filter sieht mehr Umgebung, aber die Ränder verschwimmen.', dauer: 6, p: { sigma: 4 } },
   ],
-  kamera: { hoehe: 34, drehung: -8, breite: 20.4, oben: 7.6 },
   quellen: [
     { titel: 'ilastik: Pixel Classification', url: 'https://github.com/ilastik/ilastik.github.io/blob/master/documentation/pixelclassification/pixelclassification.md' },
     { titel: 'ImageJ: Trainable Weka Segmentation', url: 'https://github.com/imagej/imagej.github.io/blob/main/_pages/plugins/tws/index.md' },
