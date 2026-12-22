@@ -144,7 +144,7 @@ export class Papier {
     this._pixel(f.nx, f.ny, (i, q, n) => { const w = wert(i); if (!w) return; const c = farbe(w[0]); q[n] = parseInt(c.slice(1, 3), 16); q[n + 1] = parseInt(c.slice(3, 5), 16); q[n + 2] = parseInt(c.slice(5, 7), 16); q[n + 3] = 255 * klemm(w[1], 0, 1); }, f);
   }
   /** Zahlen in die Pixel schreiben. text(v, i) gibt den Text; hell(v, i) sagt, ob das Pixel dunkel ist */
-  zahlen(f, bild, text, { px = klemm(f.s * this.u * 0.36, 9, 17), min = 0, max = 1, farbe: c = null } = {}) { for (let i = 0; i < bild.d.length; i++) { const v = bild.d[i], [x, y] = f.mitte(i % bild.b, Math.floor(i / bild.b)); this.text(text(v, i), x, y + px * 0.35 / this.u, { px, an: 'mitte', farbe: c ?? ((v - min) / (max - min || 1) < 0.5 ? 'papier' : 'tinte'), gewicht: 600, max: f.s * 0.94 }); } }
+  zahlen(f, bild, text, { px = klemm(f.s * this.u * 0.36, 9, 17), min = 0, max = 1, farbe: c = null } = {}) { for (let i = 0; i < bild.d.length; i++) { const v = bild.d[i], [x, y] = f.mitte(i % bild.b, Math.floor(i / bild.b)); this.text(text(v, i), x, y + px * 0.35 / this.u, { px, an: 'mitte', farbe: c ?? ((v - min) / (max - min || 1) < 0.5 ? 'papier' : 'tinte'), gewicht: 600, max: f.s * 0.86 }); } }
   /** Gelber Rahmen um n x m Pixel, Mitte im Pixel (px, py). Zeigt, worum es gerade geht */
   rahmen(f, px, py, n = 1, { m = n, farbe: c = 'frage', dick = 3.5, strich = false, aussen = 0 } = {}) {
     const { g, u } = this, x = (f.x + (px - (n - 1) / 2) * f.s - aussen) * u, y = (f.y + (py - (m - 1) / 2) * f.s - aussen) * u, b = (n * f.s + 2 * aussen) * u, h = (m * f.s + 2 * aussen) * u;
