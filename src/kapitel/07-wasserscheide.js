@@ -26,7 +26,7 @@ export default {
   id: 'wasserscheide', titel: 'Die Wasserscheide',
   text: 'Zwei Kerne berühren sich, die Maske zeigt nur einen Fleck. Man misst für jedes Pixel den Abstand zum Rand und dreht das Ergebnis um: Jede Zelle wird zur *Mulde*. Dann steigt Wasser aus Quellen am Grund. Wo zwei Seen sich treffen, wächst ein Damm, meist an der Einschnürung. Jede Quelle ergibt genau ein Gebiet.',
   formel: '*D*(*p*) = min |*p* − *q*|    *t* = *r* − √(*r*² − *d*² / 4)',
-  formelText: '*D* Abstand von Pixel *p* zum nächsten Hintergrund *q*; *t* Tiefe der Mulden am Sattel für zwei Kreise mit Radius *r* und Mittenabstand *d*',
+  formelText: '*D* Abstand von Pixel *p* zum nächsten Hintergrund *q*; *t* Tiefe der Mulden am Sattel für zwei Kreise mit Radius *r* und Mittenabstand *d*, im Pixelraster weniger',
   begriffe: [
     ['Quelle', 'Startpunkt mit einer Nummer, auch Marker genannt. Jede Quelle wird ein Objekt.'],
     ['Mindesttiefe', 'Eine Mulde bekommt nur dann eine Quelle, wenn sie mindestens *h* tief ist.'],
@@ -47,12 +47,12 @@ export default {
   ],
   werte: (p) => { const g = rechne(p); return [
     { name: sag('Quellen', 'Sources'), wert: String(g.quellen.length) },
-    { name: sag('Tiefe am Sattel', 'Depth at the saddle'), wert: Number.isFinite(g.tiefe) ? `${fest(g.tiefe, 1)} px` : sag('getrennt', 'separate') },
+    { name: sag('Tiefe der 2. Mulde', 'Second basin depth'), wert: Number.isFinite(g.tiefe) ? `${fest(g.tiefe, 1)} px` : sag('getrennt', 'separate') },
     { name: sag('Überflutet', 'Flooded'), wert: `${fest(100 * nass(p), 0)} %` },
   ]; },
   rechnung: (p) => { const m = rechne(p).tiefe; return [
     p.d >= 2 * R ? sag('*d* ≥ 2*r*: Die Kreise überlappen nicht mehr', '*d* ≥ 2*r*: the circles no longer overlap') : `*t* = 10 − √(100 − ${fest(p.d * p.d / 4, p.d % 2 ? 2 : 0)}) = ${fest(FORMEL(p.d), 1)} px`,
-    Number.isFinite(m) ? `${sag('Im Pixelraster gemessen:', 'Measured on the pixel grid:')} ${fest(m, 1)} px ${m >= p.h ? '≥' : '<'} *h* = ${fest(p.h, 1)} px` : sag('Zwei getrennte Flecken, zwei Quellen', 'Two separate blobs, two sources'),
+    !m ? sag('Im Pixelraster gibt es keine zweite Mulde: eine Quelle', 'On the pixel grid there is no second basin: one source') : Number.isFinite(m) ? `${sag('Im Pixelraster, zweite Mulde:', 'On the pixel grid, second basin:')} ${fest(m, 1)} px ${m >= p.h ? '≥' : '<'} *h* = ${fest(p.h, 1)} px` : sag('Zwei getrennte Flecken, jeder hat mindestens eine Quelle', 'Two separate blobs, each has at least one source'),
   ]; },
   aufgabe: { text: 'Nimm die verrauschte Maske, finde ein *h*, das genau zwei Gebiete liefert, und fülle bis 100 %.', geschafft: (p) => p.maske === 'rauschen' && p.stand >= 99 && p.d < 2 * R && rechne(p).quellen.length === 2, lob: 'Zwei Zellen, zwei Gebiete. Bei zu kleinem *h* zerfallen sie, bei zu großem verschmelzen sie. Einen Wert für alle Bilder gibt es nicht.' },
   demo: [
@@ -61,7 +61,7 @@ export default {
     { text: 'Rücken die Zellen zusammen, wird der Sattel flach. Irgendwann ist die zweite Mulde zu flach für eine Quelle.', dauer: 7, p: { d: 6 }, kamera: { hoehe: 40, drehung: 10 } },
     { text: 'Rauschen macht Löcher und einen welligen Rand. Ohne Mindesttiefe bekommt jede kleine Mulde eine Quelle.', dauer: 7, p: { d: 16, maske: 'rauschen', h: 0 } },
   ],
-  kamera: { hoehe: 36, drehung: -8, breite: 18.6, oben: 6 },
+  kamera: { hoehe: 36, drehung: -8, breite: 18.6, oben: 6.8 },
   quellen: [
     { titel: 'Vincent & Soille 1991: Watersheds in digital spaces', url: 'https://doi.org/10.1109/34.87344' },
     { titel: 'ImageJ: Watershed Separation', url: 'https://imagej.net/imaging/watershed' },
@@ -70,7 +70,7 @@ export default {
   en: {
     titel: 'The watershed',
     text: 'Two nuclei touch, and the mask shows a single blob. For each pixel you measure the distance to the edge and turn the result upside down: every cell becomes a *basin*. Then water rises from sources at the bottom. Where two lakes meet a dam grows, mostly at the constriction. Each source gives exactly one region.',
-    formelText: '*D* distance from pixel *p* to the nearest background *q*; *t* depth of the basins at the saddle for two circles with radius *r* and centre distance *d*',
+    formelText: '*D* distance from pixel *p* to the nearest background *q*; *t* basin depth at the saddle for two circles of radius *r*, centres *d* apart, less on the pixel grid',
     begriffe: [
       ['Source', 'Numbered starting point, also called marker or seed. Each source becomes one object.'],
       ['Minimum depth', 'A basin only gets a source if it is at least *h* deep.'],
@@ -112,7 +112,7 @@ export default {
         wasser.setze((x, y, i) => (hinten(y) && da(i) ? { fuss: g.L.d[i] * S, h: Math.max(0.03, (s - g.L.d[i]) * S + (g.damm.d[i] ? 0.22 : 0)), grau: g.damm.d[i] ? 0.08 : 1, marke: g.damm.d[i] ? 0 : g.gebiet.d[i] } : { weg: true }));
         profil.setze(Array.from({ length: NX }, (_, x) => { const [a, h, c] = ort(x, MITTE, g.L.d[MITTE * NX + x] * S); return [a, h + 0.02, c + F / 2 + 0.02]; }));
         for (let i = 0; i < 60; i++) { const q = g.quellen[i]; if (!q) nadeln.setze(i, 0, -50, 0, { a: 0 }); else nadeln.setze(i, ...ort(q.x, q.y, hinten(q.y) ? Math.max(g.L.d[q.y * NX + q.x], p.stand ? s : 0) * S + 0.14 : 0.14), { marke: i + 1 }); }
-        nadeln.fertig(); sattel.sichtbar = p.d < 2 * R && p.maske === 'sauber';
+        nadeln.fertig(); sattel.sichtbar = p.d < 2 * R && p.maske === 'sauber' && g.tiefe > 0;
       },
     };
   },
