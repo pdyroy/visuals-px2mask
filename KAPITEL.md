@@ -9,6 +9,7 @@ Alles aus der 3D-Welt kommt über das Argument `k` von `szene(k, p)`.
 - **Bilder und Dinge sind Tusche und Grau, nur eine Entscheidung hat Farbe.** Farbe heißt immer Marke: zu welchem Segment gehört das Pixel, richtig oder falsch. Orange (`'frage'`) zeigt, worauf du gerade zeigst. Sonst keine Farbe.
 - **Alles rechnet wirklich.** Jedes Ergebnis folgt live aus `rechnen.js` oder den gelernten Netzen in `netz.js`. Nichts wird vorgetäuscht. Ist etwas vereinfacht oder viel kleiner als das Vorbild, steht das in `abb` oder `grenze`.
 - **Man sieht den Mechanismus**, nicht eine Dekoration daneben. Ein Regler ändert sofort etwas Großes in der Zeichnung.
+- **Tiefe muss etwas bedeuten.** Räumlich wird gezeichnet, wo die dritte Dimension eine Größe zeigt: Höhe ist Helligkeit oder Verlust, Dicke ist Kanalzahl, Reihenfolge ist Rechenweg. Alles andere steht als große, der Kamera zugewandte Tafel, ohne Schrägstellung und ohne räumliches Beiwerk. Prüffrage: Ginge etwas verloren, wenn die Zeichnung flach wäre? Wenn nein, mach sie flach und groß.
 - Lieber wenige große Formen als viele kleine. Dieselben Zellbilder (`bild.js`) kehren in allen Kapiteln wieder.
 
 ## Felder

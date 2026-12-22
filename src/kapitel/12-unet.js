@@ -1,5 +1,5 @@
 // U-Net: echte Merkmalskarten aus zwei gelernten Netzen, eines mit und eines ohne Seitenverbindungen
-import { fest, anzahl, vergleich, instanzen } from '../rechnen.js';
+import { anzahl, vergleich, instanzen, wende } from '../rechnen.js';
 import { kerne } from '../bild.js';
 import { entpacke, unet, lies, parameter, kanal } from '../netz.js';
 import { NETZE } from '../gewichte.js';
@@ -13,7 +13,7 @@ const zellen = (p) => kerne({ saat: 5, rauschen: p.rauschen, struktur: 0.12, lis
 /** Netz laufen lassen; die letzten Ergebnisse bleiben liegen, denn Messwerte und Zeichnung fragen dasselbe */
 function rechne(p) {
   const s = `${p.netz}|${p.d}|${p.rauschen}`; if (speicher.has(s)) return speicher.get(s);
-  const z = zellen(p), n = unet(z.bild, gewicht(p.netz), { skip: p.netz === 'skip' }), l = lies(n.aus), i = instanzen(l.marken, z.wahr), r = { z, n, l, iou: vergleich(l.maske, z.wahr).iou, tp: i.tp };
+  const z = zellen(p), n = unet(z.bild, gewicht(p.netz), { skip: p.netz === 'skip' }), l = lies(n.aus), i = instanzen(l.marken, z.wahr), v = vergleich(l.maske, z.wahr), r = { z, n, l, fehler: v.fp + v.fn, tp: i.tp };
   if (speicher.size > 40) speicher.delete(speicher.keys().next().value); speicher.set(s, r); return r;
 }
 
@@ -41,7 +41,7 @@ export default {
   ],
   werte: (p) => { const r = rechne(p); return [
     { name: sag('Kerne getroffen', 'Nuclei matched'), wert: `${r.tp} / 6` },
-    { name: sag('Überdeckung IoU', 'Overlap IoU'), wert: fest(r.iou, 3) },
+    { name: sag('Falsche Pixel', 'Wrong pixels'), wert: String(r.fehler) },
     { name: sag('Gewichte', 'Weights'), wert: anzahl(parameter(NETZE[p.netz])) },
   ]; },
   rechnung: (p) => [
@@ -90,12 +90,12 @@ export default {
   szene(k, p) {
     const KIPP = 0.42, E = 3.5 / 64, platten = {}, schau = { skip: {}, ohne: {} };
     /** Platte mit n x n Pixeln, Mitte unten bei (x, z); Dicke nach Kanalzahl */
-    const platte = (name, n, kan, x, z) => {
-      const h = n * E, d = 0.1 + kan * 0.032, g = k.zeige(k.m.tafel(h, h, { nx: n, ny: n, dicke: d, px: 1.6 })), y = h / 2 * Math.cos(KIPP) + d / 2 * Math.sin(KIPP) + 0.04;
+    const platte = (name, n, kan, x, z, h = n * E) => {
+      const d = 0.1 + kan * 0.032, g = k.zeige(k.m.tafel(h, h, { nx: n, ny: n, dicke: d, px: 1.6 })), y = h / 2 * Math.cos(KIPP) + d / 2 * Math.sin(KIPP) + 0.04;
       g.rotation.x = -KIPP; g.position.set(x, y, z); platten[name] = g; g.halb = h / 2; g.d = d; return g;
     };
     const auf = (g, u, v, w = 0) => { const z = g.d / 2 + w; return [g.position.x + u, g.position.y + v * Math.cos(KIPP) + z * Math.sin(KIPP), g.position.z - v * Math.sin(KIPP) + z * Math.cos(KIPP)]; };
-    const ein = platte('ein', 64, 1, -8.3, -3.4), a = platte('a', 64, 8, -4.35, -3.4), b = platte('b', 32, 16, -2.5, -0.35), c = platte('c', 16, 32, 0, 1.9), d = platte('d', 32, 16, 2.5, -0.35), e = platte('e', 64, 8, 4.35, -3.4), aus = platte('aus', 64, 1, 8.3, -3.4);
+    const ein = platte('ein', 64, 1, -8.3, -3.4), a = platte('a', 64, 8, -4.35, -3.4), b = platte('b', 32, 16, -1.75, -0.2), c = platte('c', 16, 32, 0, 2.1), d = platte('d', 32, 16, 1.75, -0.2), e = platte('e', 64, 8, 4.35, -3.4), aus = platte('aus', 64, 1, 8.3, -3.4), irr = platte('irr', 64, 1, 8, 1.3, 2.6);
     // Brücken aus Glas auf halber Höhe der Platten
     const bruecke = (l, r) => { const lang = r.position.x - l.position.x - l.halb - r.halb - 0.16, q = k.zeige(k.t.quader(lang, l.halb * 0.5, 0.16, { glas: true, px: 1.5 })); q.position.set(0, l.position.y, l.position.z); q.rotation.x = -KIPP; return q; };
     const stege = [bruecke(a, e), bruecke(b, d)];
@@ -106,6 +106,7 @@ export default {
     const punkt = (l, f) => { const n = l.length - 1, q = Math.min(n - 1e-6, Math.max(0, f) * n), i = Math.floor(q), t = q - i; return l[i].map((v, w) => v + (l[i + 1][w] - v) * t); };
     k.schild(sag('Bild', 'Image'), () => auf(ein, -ein.halb * 0.6, ein.halb), { dx: -6, dy: -40 }); k.schild(sag('Maske', 'Mask'), () => auf(aus, aus.halb * 0.6, aus.halb), { dx: 8, dy: -40 });
     k.schild(sag('16 × 16, 32 Kanäle', '16 × 16, 32 channels'), () => auf(c, 0, -c.halb), { dx: 0, dy: 34 });
+    k.schild(sag('Falsche Pixel', 'Wrong pixels'), () => auf(irr, -irr.halb, 0), { dx: -64, dy: 8 });
     const steg = k.schild(sag('Brücke', 'Bridge'), () => [0, a.position.y + 0.5, a.position.z], { dx: 0, dy: -58 });
     const s = platten.ein; k.griff('d', () => { const [u, v] = s.ort(31.5 + p.d / 2, 33); return auf(ein, u, v, 0.1); }, { richtung: [1, 0, 0], proEinheit: 2 / E });
     /** Der Kanal mit der größten Streuung zeigt am meisten. Einmal gewählt, bleibt er je Netz stehen */
@@ -113,6 +114,7 @@ export default {
     return {
       neu() {
         const { z, n, l } = rechne(p); ein.grau(z.bild); aus.marken(z.bild, l.marken, { deck: 0.75 });
+        irr.marken(wende(z.wahr, (v) => (v ? 0.78 : 0.97)), { b: 64, h: 64, d: Array.from(l.maske.d, (m, i) => (m && !z.wahr.d[i] ? 'falschpositiv' : !m && z.wahr.d[i] ? 'falschnegativ' : 0)) }, { deck: 1, rand: false });
         for (const name of ['a', 'b', 'c', 'd', 'e']) { const w = kanal(n[name], waehle(p.netz, name, n[name])); let m = 0; for (const v of w.d) m = Math.max(m, v); platten[name].grau(w, { max: m || 1 }); }
         const mit = p.netz === 'skip'; stege.forEach((q) => { q.visible = mit; }); steg.sichtbar = mit;
       },
