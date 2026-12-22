@@ -32,7 +32,7 @@ Dann http://localhost:8080 öffnen. Der Ordner lässt sich unverändert auf jede
 
 Idee und Format (3D-Buch mit Klappe, Vorhersagefrage und Vorführung) stammen von
 [**Every Joule**](https://iamtechartist.com/every-joule/) von **Techartist**. Danke dafür.
-Code, Texte und Zeichnungen hier sind neu geschrieben. Es besteht keine Verbindung zum Autor, und er hat dieses Projekt nicht geprüft oder empfohlen.
+Code, Texte und Zeichnungen hier sind neu geschrieben. Es besteht keine Verbindung zu Techartist, und das Projekt wurde dort weder geprüft noch empfohlen.
 Every Joule selbst ist © 2026 Techartist, die Lizenzen unten geben keine Rechte daran.
 
 ## Lizenzen
