@@ -16,18 +16,18 @@ const pruefe = async (name, fn, arg) => { const r = await p.evaluate(fn, arg); c
 await pruefe('Buch ist bereit', () => window.buch3d.bereit);
 await p.click('#bWeiter'); await takt(20); await foto('5-blaettern'); await takt(90); await pruefe('Kapitel 1 nach Weiter', () => window.buch3d.z.nr === 1 && !window.buch3d.z.beschaeftigt && location.hash.length > 1);
 if (teil === 'bedienung') {
-await p.evaluate(() => { const f = window.buch3d; f.gehe(5); }); await takt(120); await pruefe('Sprung zu Kapitel 5', () => window.buch3d.z.nr === 5 && !window.buch3d.z.beschaeftigt);
-await p.fill('#r-alpha', '960'); await takt(4); await pruefe('Regler wirkt', () => window.buch3d.p.alpha > 60);
-await p.click('#r-medium-oel', { force: true }); await takt(8); await pruefe('Aufgabe gelöst', () => document.getElementById('aufgabe').className === 'geschafft');
-await p.click('#bZurueck'); await takt(20); await takt(100); await pruefe('Zurückblättern', () => window.buch3d.z.nr === 4);
-await p.click('#bDemo'); await takt(40); await pruefe('Vorführung läuft', () => window.buch3d.z.demo || !window.buch3d.KAPITEL[4].demo.length); await p.keyboard.press('Escape'); await takt(30); await pruefe('Vorführung beendet', () => !window.buch3d.z.demo);
+await p.evaluate(() => { const f = window.buch3d; f.gehe(7); }); await takt(120); await pruefe('Sprung zu Kapitel 7', () => window.buch3d.z.nr === 7 && !window.buch3d.z.beschaeftigt);
+await p.fill('#r-stand', '1000'); await p.fill('#r-h', '300'); await takt(4); await pruefe('Regler wirkt', () => window.buch3d.p.stand === 100 && window.buch3d.p.h > 1);
+await p.click('#r-maske-rauschen', { force: true }); await takt(8); await pruefe('Aufgabe gelöst', () => document.getElementById('aufgabe').className === 'geschafft');
+await p.click('#bZurueck'); await takt(20); await takt(100); await pruefe('Zurückblättern', () => window.buch3d.z.nr === 6); await p.click('#bWeiter'); await takt(120);
+await p.click('#bDemo'); await takt(40); await pruefe('Vorführung läuft', () => window.buch3d.z.demo || false); await p.keyboard.press('Escape'); await takt(30); await pruefe('Vorführung beendet', () => !window.buch3d.z.demo);
 await p.click('#bText'); await takt(30); await p.click('.antwort'); await takt(40); await pruefe('Antwort öffnet Klappe', () => window.buch3d.buch.kl.offen === 1 && document.querySelector('#artikel details').open);
 await p.click('#blatt .zu'); await p.click('#bInhalt'); await pruefe('Inhalt offen', () => !document.getElementById('inhalt').hidden); await p.click('[data-nr="3"]'); await takt(120); await pruefe('Inhalt springt', () => window.buch3d.z.nr === 3);
 await p.click('#bLicht'); await takt(30); await pruefe('Dunkelraum', () => window.buch3d.buch.dunkel === 1);
-const g = await p.evaluate(() => { const r = document.querySelector('#griffe button').getBoundingClientRect(); return { x: r.x + 22, y: r.y + 22, v: window.buch3d.p.g }; });
-await p.mouse.move(g.x, g.y); await p.mouse.down(); await p.mouse.move(g.x + 60, g.y, { steps: 4 }); await p.mouse.up(); await takt(3); await pruefe('Ziehgriff ändert den Regler', (v) => window.buch3d.p.g < v - 0.5, g.v);
+const g = await p.evaluate(() => { const r = document.querySelector('#griffe button').getBoundingClientRect(); return { x: r.x + 22, y: r.y + 22, v: window.buch3d.p.x }; });
+await p.mouse.move(g.x, g.y); await p.mouse.down(); await p.mouse.move(g.x + 60, g.y, { steps: 4 }); await p.mouse.up(); await takt(3); await pruefe('Ziehgriff ändert den Regler', (v) => window.buch3d.p.x > v, g.v);
 await p.keyboard.press('ArrowRight'); await takt(120); await pruefe('Pfeiltaste blättert', () => window.buch3d.z.nr === 4);
-await p.click('#bSprache'); await takt(4); await pruefe('Umschalten auf Englisch', () => document.documentElement.lang === 'en' && location.search === '?lang=en' && location.hash === '#mikroskop' && document.getElementById('bDemo').innerText.trim() === 'Watch');
+await p.click('#bSprache'); await takt(4); await pruefe('Umschalten auf Englisch', () => document.documentElement.lang === 'en' && location.search === '?lang=en' && location.hash === '#gauss' && document.getElementById('bDemo').innerText.trim() === 'Watch');
 await p.click('#bSprache'); await takt(4); await pruefe('Zurück auf Deutsch', () => document.documentElement.lang === 'de' && document.getElementById('bDemo').innerText.trim() === 'Vorführen');
 }
 await pruefe('keine Fehler', () => window.buch3d.fehler.length === 0); console.log(meld.join('\n')); await b.close(); s.close();
