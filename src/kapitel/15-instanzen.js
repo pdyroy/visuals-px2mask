@@ -81,7 +81,7 @@ export default {
     antworten: [{ t: 'Beide, denn fast alle Pixel stimmen' }, { t: 'Eine, die andere geht im Klumpen verloren' }, { t: 'Keine, der Klumpen passt zu keiner von beiden', richtig: true }],
     warum: '**Keine.** Zwei Scheiben mit je 317 Pixeln und der Steg ergeben einen Klumpen aus 644 Pixeln. Seine IoU mit jeder Zelle ist 317 / 644 = 0,49, also zu wenig. Der Dice-Wert der ganzen Maske liegt dabei über 0,99. Er zählt Pixel und keine Zellen, deshalb merkt er nichts.',
   },
-  abb: 'Jeder Punkt ist ein Pixel und folgt den Pfeilen des Netzes. Säulen zählen, wie viele an einer Stelle liegen. Zwei Bahnen: Nachbarn mit zwei Zielen.',
+  abb: 'Jedes Quadrat ist ein Pixel der Maske und folgt den Pfeilen des Netzes. Der gelbe Ausschnitt zeigt groß, worum es in der Rechnung geht.',
   regler: [
     { id: 'art', name: 'Darstellung', art: 'wahl', wahl: [['fluss', 'Pfeile'], ['stern', 'Strahlen'], ['kasten', 'Kasten']], wert: 'fluss' },
     { id: 's', name: 'Schritte *s*', min: 0, max: SMAX, schritt: 1, wert: 4 },
@@ -126,7 +126,7 @@ export default {
       antworten: ['Both, because almost all pixels are right', 'One, the other is lost in the clump', 'None, the clump matches neither of them'],
       warum: '**None.** Two discs of 317 pixels each plus the bridge give one clump of 644 pixels. Its IoU with each cell is 317 / 644 = 0.49, which is too little. The Dice score of the whole mask is above 0.99 all the while. It counts pixels, not cells, so it does not notice.',
     },
-    abb: 'Each dot is a pixel and follows the arrows of the network. Columns count how many lie in one place. Two tracks: neighbours with two targets.',
+    abb: 'Each square is a pixel of the mask and follows the arrows of the network. The yellow window enlarges what the calculation is about.',
     regler: { art: { name: 'Representation', wahl: { fluss: 'Arrows', stern: 'Rays', kasten: 'Box' } }, s: { name: 'Steps *s*' }, d: { name: 'Distance' } },
     aufgabe: { text: 'Push the nuclei together to 11 px or less and still match all six, with 3 steps at most.', lob: 'Six nuclei after so few steps, while the mask shows only five blobs. The pixels at the border are neighbours but have different targets.' },
     demo: [
@@ -138,43 +138,46 @@ export default {
     quellen: ['Cellpose (source code and documentation)', 'StarDist (source code and documentation)', 'He et al. 2017: Mask R-CNN'],
   },
   szene(k, p) {
-    const F = 0.262, B = NX * F, T = NY * F, Z = -1.3, PUNKTE = 1000, X = (x) => (x + 0.5) * F - B / 2, Y = (y) => Z + (y + 0.5) * F - T / 2;
-    const boden = k.zeige(k.m.tafel(B, T, { nx: NX, ny: NY, dicke: 0.1, px: 1.8 })); boden.rotation.x = -Math.PI / 2; boden.position.set(0, 0.06, Z);
-    const O = 0.14, pfeile = k.zeige(k.t.striche(Array.from({ length: 900 }, () => [[0, -9, 0], [0, -9, 0]]), { px: 1.5, hand: 0 }));
-    const punkte = k.zeige(k.f.punkte(PUNKTE, { px: k.handy ? 4.5 : 8 })), wege = [0, 1].map(() => k.zeige(k.f.faden(Array.from({ length: SMAX + 1 }, (_, i) => [i, 0, 0]), { marke: 'frage', px: 4 })));
-    // Wo viele Pixel im selben Feld ankommen, steht statt der Punkte eine Säule: Höhe gleich Zahl der Pixel
-    const HOCH = 0.021, VIEL = 6, turm = k.zeige(k.m.saeulen(NX, NY, { b: B, t: T, luecke: -1.1 })); turm.position.set(0, O - 0.02, Z); let spitze = 0.4;
-    const N8 = [1, 2, 3, 4, 5, 6, 7, 8], linien = (menge, px) => N8.map((n) => k.zeige(k.f.faeden(Array.from({ length: menge }, () => [[0, 0, 0], [1, 0, 0]]), { marke: FARBE[n], px }))), strahlen = linien(STRAHLEN, 1.6), umrisse = linien(STRAHLEN, 3.2), kaesten = linien(4, 4);
-    const zeile = k.schild('', () => { const f = rechne(p).formen[3]; return f ? [X(f.m[0]), p.art === 'fluss' ? spitze : 0.3, Y(p.art === 'kasten' ? f.y0 - 0.5 : f.m[1])] : [0, 0, 0]; }, { dx: 10, dy: -62 });
-    const grenze = k.schild(sag('zwei Nachbarn', 'two neighbours'), () => { const g = lauf(stand(p).d), [a] = g.paar; return a < 0 ? [0, 0, Z] : [X(g.bahn[0][2 * a] + 0.5), 0.3, Y(ZEILE)]; }, { dx: 0, dy: -130 });
-    k.griff('d', () => [X(35.5 + stand(p).d / 2), 0.2, Y(29)], { richtung: [1, 0, 0], proEinheit: 2 / F });
-    // Das Bild ist immer dunkel, deshalb bleiben die Farben auf der dunklen Seite dieselben. Leuchtend würden sie sich dort zu Weiß addieren
-    for (const m of [punkte, ...wege, ...strahlen, ...umrisse, ...kaesten]) m.material.uniforms.uDunkel = { value: 0 };
-    let zeit = p.s, gemalt = null;
-    /** Punkte an ihren Ort zwischen zwei Schritten setzen und zählen, wie viele in jedem Feld liegen */
-    const male = () => {
-      gemalt = zeit; const da = p.art === 'fluss'; punkte.visible = turm.visible = da; if (!da) return;
-      const g = lauf(stand(p).d), s = klemm(zeit, 0, SMAX), a = g.bahn[Math.floor(s)], b = g.bahn[Math.min(SMAX, Math.floor(s) + 1)], t = s - Math.floor(s), n = g.start.length, voll = new Uint16Array(NN), wem = new Uint8Array(NN), feld = new Int32Array(n), ort = new Float32Array(2 * n);
-      for (let i = 0; i < n; i++) { const x = ort[2 * i] = a[2 * i] + (b[2 * i] - a[2 * i]) * t, y = ort[2 * i + 1] = a[2 * i + 1] + (b[2 * i + 1] - a[2 * i + 1]) * t, q = feld[i] = Math.round(y) * NX + Math.round(x); voll[q]++; wem[q] ||= g.marken.d[g.start[i]]; }
-      for (let i = 0; i < PUNKTE; i++) if (i < n && voll[feld[i]] < VIEL) punkte.setze(i, X(ort[2 * i]), O + 0.08, Y(ort[2 * i + 1]), { marke: FARBE[g.marken.d[g.start[i]]] }); else punkte.setze(i, 0, -50, 0, { a: 0 });
-      punkte.fertig(); turm.setze((x, y, i) => (voll[i] < VIEL ? { weg: true } : { h: voll[i] * HOCH, marke: FARBE[wem[i]] || 0, grau: 0.85, deck: 0.95 }));
-      spitze = 0.4; voll.forEach((v, i) => { if (wem[i] === 3 && v >= VIEL) spitze = Math.max(spitze, O + v * HOCH); });
-    };
+    /** Ausschnitt n x n ab (x0, y0), außerhalb 0; je Datenfeld gemerkt, damit die Umrisse nicht jedes Mal neu entstehen */
+    const STUECK = new WeakMap(), ausschnitt = (bild, x0, y0, n) => { let m = STUECK.get(bild.d); if (!m) STUECK.set(bild.d, m = new Map()); const s = `${x0}|${y0}|${n}`; if (!m.has(s)) m.set(s, { b: n, h: n, d: Float32Array.from({ length: n * n }, (_, i) => { const x = x0 + i % n, y = y0 + Math.floor(i / n); return x < 0 || y < 0 || x >= NX || y >= NY ? 0 : bild.d[y * NX + x]; }) }); return m.get(s); };
+    const zu = (l) => [...l, l[0]], kasten = (f) => [[f.x0, f.y0], [f.x1, f.y0], [f.x1, f.y1], [f.x0, f.y1]], strich = { farbe: 'tinte', strich: true, saum: 'papier', px: 2 };
     return {
-      neu(_, id) {
-        const q = rechne(p), g = q.g, s = q.s, fluss = p.art === 'fluss', farbig = wende(q.marken, (n) => FARBE[n], Uint8Array);
-        if (s > 0) boden.marken(g.z.bild, farbig, { deck: fluss ? 0 : 0.35, rand: fluss }); else boden.grau(g.z.bild);
-        pfeile.visible = fluss; if (fluss) { const l = []; for (const i of g.start) { const x = i % NX, y = Math.floor(i / NX); if (x % 2 || y % 2) continue; const a = g.u[i], b = g.v[i], e = [x + 1.5 * a, y + 1.5 * b]; l.push([[X(x), O, Y(y)], [X(e[0]), O, Y(e[1])]]); for (const w of [1, -1]) l.push([[X(e[0]), O, Y(e[1])], [X(e[0] - 0.55 * a + w * 0.35 * b), O, Y(e[1] - 0.55 * b - w * 0.35 * a)]]); } pfeile.setze(l.slice(0, 900)); }
-        wege.forEach((f, j) => { const i = g.paar[j]; f.visible = fluss && i >= 0; if (f.visible) f.setze(g.bahn.map((b) => [X(b[2 * i]), O + 0.16, Y(b[2 * i + 1])])); });
-        N8.forEach((n, j) => {
-          const f = q.formen[n], stern = !!f && p.art === 'stern', kasten = !!f && p.art === 'kasten'; strahlen[j].visible = umrisse[j].visible = stern; kaesten[j].visible = kasten;
-          if (stern) { const e = ecken(f).map(([x, y]) => [X(x), 0.2, Y(y)]), m = [X(f.m[0]), 0.2, Y(f.m[1])]; strahlen[j].setze(e.map((v) => [m, v])); umrisse[j].setze(e.map((v, i) => [v, e[(i + 1) % STRAHLEN]])); }
-          if (kasten) { const r = [[f.x0, f.y0], [f.x1, f.y0], [f.x1, f.y1], [f.x0, f.y1]].map(([x, y]) => [X(x), 0.2, Y(y)]); kaesten[j].setze(r.map((v, i) => [v, r[(i + 1) % 4]])); }
-        });
-        const f3 = q.formen[3]; zeile.sichtbar = !!f3; zeile.text = fluss ? sag(`${f3?.flaeche} Pixel`, `${f3?.flaeche} pixels`) : p.art === 'stern' ? sag('32 Abstände', '32 distances') : sag('4 Zahlen', '4 numbers'); grenze.sichtbar = fluss && g.paar[0] >= 0 && g.start[g.paar[1]] - g.start[g.paar[0]] === 1; // nur solange sich die beiden Pixel wirklich berühren
-        if (id === null) zeit = p.s; if (id !== 's') male();
+      male(z) {
+        const h = z.hoch, u = z.u, q = rechne(p), { g, s, marken, formen } = q, art = p.art, fluss = art === 'fluss', zeit = k.weich('s', s, 0.5), farbig = (n) => FARBE[n], e = formen[3];
+        // Bild mit den Pixeln der Maske: Sie wandern Schritt für Schritt den Pfeilen nach
+        const B = z.feld(NX, NY, { x: 0, y: 0, b: 18.8 }).b, f = z.druck(g.z.bild, { x: h ? (20 - B) / 2 : 0.8, y: h ? 1.4 : 1.6, b: B, gitter: false, titel: fluss ? sag(`Pixel nach ${s} ${s === 1 ? 'Schritt' : 'Schritten'}`, `Pixels after ${s} ${s === 1 ? 'step' : 'steps'}`) : art === 'stern' ? sag('32 Strahlen je Kern', '32 rays per nucleus') : sag('Ein Kasten je Kern', 'One box per nucleus') }), O = ([x, y]) => f.mitte(x, y);
+        if (fluss) {
+          const a = g.bahn[Math.floor(zeit)], b = g.bahn[Math.min(SMAX, Math.floor(zeit) + 1)], w = zeit - Math.floor(zeit), ort = (i) => O([a[2 * i] + (b[2 * i] - a[2 * i]) * w, a[2 * i + 1] + (b[2 * i + 1] - a[2 * i + 1]) * w]), gr = f.s * 0.72;
+          for (const i of g.start) { const x = i % NX, y = Math.floor(i / NX); if (x % 3 || y % 3) continue; z.pfeil(O([x - g.u[i], y - g.v[i]]), O([x + 1.2 * g.u[i], y + 1.2 * g.v[i]]), { px: 1, deck: 0.75 }); }
+          g.start.forEach((i, j) => { const [x, y] = ort(j), n = marken.d[i]; z.rechteck(x - gr / 2, y - gr / 2, gr, gr, { farbe: n ? FARBE[n] : 'papier', hebung: 0 }); });
+          for (const j of g.paar) if (j >= 0) { const bahn = g.bahn.slice(0, Math.floor(zeit) + 1).map((l) => O([l[2 * j], l[2 * j + 1]])); z.linie([...bahn, ort(j)], { farbe: 'frage', px: 2.5, saum: true }); z.kreis(...ort(j), 4 / u, { farbe: 'frage', rand: 'tinte' }); }
+        } else {
+          z.marken(f, marken, { farbe: farbig, deck: 0.5, hebung: 0 });
+          formen.forEach((e, n) => { if (!e) return; if (art === 'stern') { for (const c of ecken(e)) z.linie([O(e.m), O(c)], { px: 1 }); z.linie(zu(ecken(e)).map(O), strich); } else z.linie(zu(kasten(e)).map(O), strich); });
+        }
+        // Gelber Ausschnitt: die beiden Nachbarn an der Grenze oder der Kern links oben, um die es in der Rechnung geht
+        const [l, r] = g.paar.map((j) => g.start[j]), n = fluss ? 12 : 17, x0 = fluss ? (l >= 0 && r >= 0 ? Math.floor((l % NX + r % NX) / 2) : 35) - 5 : 2, y0 = fluss ? ZEILE - 6 : 1;
+        const m = z.druck(ausschnitt(g.z.bild, x0, y0, n), { x: h ? 0.8 : 20.5, y: h ? 11.7 : 1.6, b: h ? 8.4 : 8.9, gitter: fluss, titel: fluss ? (!h && u < 21 ? sag('Pfeile dazwischen', 'Arrows between') : sag('Pfeile zwischen zwei Kernen', 'Arrows between two nuclei')) : !e ? sag('Kern links oben fehlt', 'Top left nucleus missing') : art === 'stern' ? sag('32 Abstände zum Rand', '32 distances to the edge') : sag('4 Zahlen je Kasten', '4 numbers per box') }), M = ([x, y]) => m.mitte(x - x0, y - y0);
+        z.marken(m, ausschnitt(marken, x0, y0, n), { farbe: farbig, deck: 0.6, hebung: 0 }); for (const [c, px] of [['tinte', 6.5], ['frage', 4]]) z.rechteck(m.x - 0.09, m.y - 0.09, m.b + 0.18, m.h + 0.18, { farbe: null, hebung: 0, rand: c, px });
+        if (fluss) for (const i of g.start) {
+          const x = i % NX, y = Math.floor(i / NX); if (x < x0 || y < y0 || x >= x0 + n || y >= y0 + n) continue; const gelb = i === l || i === r, a = 0.42 / Math.max(0.6, Math.hypot(g.u[i], g.v[i])), [dx, dy] = [g.u[i] * a, g.v[i] * a];
+          if (gelb) z.rechteck(...m.ecke(x - x0, y - y0), m.s, m.s, { farbe: 'frage', hebung: 0, rand: 'tinte', px: 1.5 }); z.pfeil(M([x - dx, y - dy]), M([x + dx, y + dy]), gelb ? { farbe: 'tinte', px: 1.6 } : { px: 1.4 });
+        } else if (e && art === 'stern') { for (const c of ecken(e)) z.linie([M(e.m), M(c)], { px: 1.6 }); z.linie(zu(ecken(e)).map(M), strich); z.kreis(...M(e.m), 4 / u, { rand: 'tinte' }); }
+        else if (e) { z.linie(zu(kasten(e)).map(M), strich); const c = M([e.x0, e.y0]); z.schild(`(${e.x0 + 0.5} | ${e.y0 + 0.5})`, c[0] + (h ? 2 : 1.6), c[1] + (h ? 1.4 : 1.1), { zu: c, px: 13 }); z.schild(`${e.x1 - e.x0} px`, M([(e.x0 + e.x1) / 2, 0])[0], M([0, e.y1])[1] - (u < 21 ? 0.3 : 0), { px: 13 }); z.schild(`${e.y1 - e.y0} px`, M([e.x1, 0])[0] - (u < 21 ? 0.6 : 0), M([0, (e.y0 + e.y1) / 2])[1], { px: 13 }); }
+        z.rahmen(f, x0 + (n - 1) / 2, y0 + (n - 1) / 2, n, { dick: 3 });
+        // Sind die Pixel aufeinander gerutscht, steht am Haufen, wie viele dort liegen. Die zwei in der Mitte weichen einander aus
+        if (fluss && zeit > 9) formen.forEach((q, i) => { if (!q) return; const [x, y] = O(q.m), v = i === 1 ? -1 : i === 2 ? 1 : 0; z.schild(i === 3 ? sag(`${q.flaeche} Pixel`, `${q.flaeche} pixels`) : String(q.flaeche), x + v * 0.9, y + (v || -1), { px: 13, farbe: FARBE[i], schrift: [1, 2, 6, 8].includes(FARBE[i]) ? 'papier' : 'tinte' }); });
+        if (h) z.pfeil(fluss ? [f.ecke(x0 + 3, 0)[0], f.ecke(0, y0 + n)[1] + 0.1] : [f.ecke(4, 0)[0], f.ecke(0, y0 + n)[1] + 0.1], fluss ? [6.5, m.y - 1.5] : [f.ecke(4, 0)[0], m.y - 1.5], { farbe: 'frage', px: 3, saum: true });
+        else { const y = f.ecke(0, fluss ? 17.6 : 1.8)[1]; z.pfeil([f.ecke(x0 + n, 0)[0] + 0.15, y], [m.x - 0.5, y], { farbe: 'frage', px: 3, saum: true }); }
+        k.griff('d', ...f.ecke(36 + stand(p).d / 2, u < 21 ? 31 : 30), { proEinheit: 2 / f.s });
+        // Ohne Pfeile nur Flecken, mit Pfeilen einzelne Stücke
+        const L = z.feld(NX, NY, { x: 0, y: 0, b: 13.5 }).b, pl = h ? [{ x: 9.9, y: 11.7, b: 9.6, h: 4.8 }, { x: 9.9, y: 18.3, b: 9.6, h: 4.8 }] : [{ x: 0.8, y: 12.6, b: L }, { x: 29.2 - L, y: 12.6, b: L }], A = z.druck(g.maske, { ...pl[0], gitter: false, titel: sag(`Maske: ${g.flecken} Flecken`, `Mask: ${g.flecken} blobs`) });
+        const C = z.leer(NX, NY, { ...pl[1], titel: sag(`Stücke: ${q.tp} von 6 Kernen`, `Pieces: ${q.tp} of 6 nuclei`) }), weg = (i, c) => (n) => (n === 1 || n === 2 ? (i ? 0 : (n === 1 ? -1 : 1) * klemm((17 - stand(p).d) / 2, -2.5, 2.5)) : formen[n] ? 0.05 * (formen[n].m[i] - c) : 0) * C.s, dx = weg(0, 35.5), dy = weg(1, 17.5), V = (n) => ([x, y]) => { const [a, b] = C.mitte(x, y); return [a + dx(n), b + dy(n)]; };
+        if (art !== 'fluss') formen.forEach((e, n) => { if (e) z.stueck((art === 'stern' ? ecken(e) : kasten(e)).map(V(n)), { farbe: FARBE[n], deck: art === 'stern' ? 1 : 0.35, hebung: art === 'stern' ? 0.07 : 0 }); });
+        if (art !== 'stern') z.marken(C, marken, { farbe: farbig, dx, dy });
+        if (!formen.some(Boolean)) z.text(sag('Noch kein Haufen gefunden', 'No pile found yet'), C.x + C.b / 2, C.y + C.h / 2 + 5 / u, { an: 'mitte', farbe: 'blass', px: h ? 13 : 15, max: C.b - 1 });
+        if (h) z.pfeil([19.1, A.y + A.h + 0.35], [19.1, C.y - 0.4], { px: 3 }); else z.pfeil([A.x + A.b + 0.45, A.y + A.h / 2], [C.x - 0.45, A.y + A.h / 2], { px: 3 });
       },
-      bild(t, dt) { const ziel = klemm(p.s, 0, SMAX); if (Math.abs(ziel - zeit) > 0.01) zeit += (ziel - zeit) * (1 - Math.exp(-dt * 5)); else zeit = ziel; if (zeit !== gemalt) male(); },
     };
   },
 };

@@ -1,5 +1,5 @@
 // Gaußfilter: eine Glocke aus Gewichten wandert über das verrauschte Bild. Daneben zum Vergleich Mittelwert und Median
-import { wende, gauss, gauss1, median, trennbar, zufall, normal, klemm, summe, fest } from '../rechnen.js';
+import { wende, gauss, gauss1, median, trennbar, summanden, zufall, normal, klemm, summe, fest } from '../rechnen.js';
 import { kerne } from '../bild.js';
 import { sag } from '../sprache.js';
 
@@ -11,6 +11,8 @@ const basis = () => (grund ||= (() => { const r = zufall(7); return { wahr: kern
 /** Kernelbreite: Glocke bis 3 Sigma, die Fenster von Mittelwert und Median so breit, dass sie etwa gleich weit streuen wie die Glocke */
 const breite = (p) => (p.art === 'gauss' ? 2 * Math.max(1, Math.ceil(3 * p.sigma)) + 1 : Math.max(3, 2 * Math.round((Math.sqrt(12 * p.sigma * p.sigma + 1) - 1) / 2) + 1));
 const abstand = (a, b) => Math.sqrt(summe(a.d.map((v, i) => (v - b.d[i]) ** 2)) / a.d.length);
+/** Grauton wie bei z.druck, für einzelne Pixel verschiedener Größe */
+const druckgrau = (v) => { const g = Math.round(22 + 230 * klemm(v, 0, 1)); return `rgb(${g - 2},${g},${g - 1})`; };
 function rechne(p) {
   const s = `${p.art}|${p.sigma}|${p.rauschen}`; if (merk.s === s) return merk; const { wahr, wurf } = basis(), n = breite(p);
   const ein = wende(wahr, (v, i) => klemm(v + p.rauschen * wurf[i], 0, 1)); ein.d[HEISS.y * NX + HEISS.x] = 1;
@@ -28,13 +30,13 @@ export default {
     ['Trennbar', 'Der Kernel zerfällt in Zeile mal Spalte. Bei Gauß und Mittelwert geht das.'],
     ['Median', 'Sortiert das Fenster und nimmt den mittleren Wert. Ausreißer fallen heraus.'],
   ],
-  grenze: 'Der Filter kennt nur Größe: Kleine Kerne verschwinden wie Rauschen. Miss Helligkeiten am Rohbild. Den Fehler kennt man hier nur, weil das Bild gerechnet ist. Die Glocke ist gestaucht gezeichnet, die anderen Fenster sind ähnlich breit gewählt.',
+  grenze: 'Der Filter kennt nur Größe: Kleine Kerne verschwinden wie Rauschen. Miss Helligkeiten am Rohbild. Den Fehler kennt man hier nur, weil das Bild gerechnet ist. Alle Glocken sind gleich hoch gezeichnet, die anderen Fenster ähnlich breit gewählt.',
   frage: {
     text: 'Eine gerade Nervenfaser ist im Bild genau 1 Pixel breit. Was macht ein 3 × 3 Median mit ihr?',
     antworten: [{ t: 'Er lässt sie stehen, der Median erhält ja Kanten' }, { t: 'Er macht sie 3 Pixel breit und blasser' }, { t: 'Er löscht sie vollständig', richtig: true }],
     warum: '**Er löscht sie.** In jedem 3 × 3 Fenster liegen höchstens 3 von 9 Pixeln auf der Faser, der mittlere der sortierten Werte gehört also zum Hintergrund. Aus demselben Grund entfernt er heiße Pixel: Was weniger als die Hälfte des Fensters füllt, fällt heraus. Ein Gaußfilter mit *σ* = 1 ließe rund 40 % der Höhe stehen.',
   },
-  abb: 'Links das verrauschte Bild mit einem heißen Pixel, darüber die Glocke der Gewichte, rechts das Ergebnis. Zieh die Glocke und wechsle den Filter.',
+  abb: 'Das gelbe Fenster groß: Die Fläche jedes Pixels ist sein Gewicht. Heraus kommt ein Pixel des Ergebnisses. Zieh das Fenster über das Bild.',
   regler: [
     { id: 'art', name: 'Filter', art: 'wahl', wahl: [['gauss', 'Gauß'], ['mittel', 'Mittelwert'], ['median', 'Median']], wert: 'gauss' },
     { id: 'sigma', name: 'Sigma *σ*', min: 0.5, max: 3, schritt: 0.1, wert: 1.8, einheit: 'px', stellen: 1 },
@@ -49,15 +51,15 @@ export default {
   rechnung: (p) => { const { n, rest } = rechne(p), s = fest(p.rauschen, 2); return p.art === 'median'
     ? [`${n} × ${n} = ${n * n} ${sag('Werte sortieren, zerlegen geht nicht', 'values to sort, splitting is not possible')}`, sag('Es bleibt etwa 1,2-mal so viel Rauschen wie beim Mittelwert', 'About 1.2 times as much noise is left as with the mean')]
     : [`${n} × ${n} = ${n * n} ${sag('gegen', 'against')} ${n} + ${n} = ${2 * n} ${p.art === 'gauss' ? sag('Multiplikationen', 'multiplications') : sag('Summanden', 'additions')}`, `${sag('Rauschen in Flächen', 'Noise in flat areas')}: ${s} · ${fest(rest, 2)} = ${fest(p.rauschen * rest, 3)}`]; },
-  aufgabe: { text: 'Stell das Rauschen auf mindestens 0,15 und bring den Fehler nachher trotzdem unter 0,055.', geschafft: (p) => p.rauschen >= 0.149 && rechne(p).nachher < 0.055, lob: 'Zu schmal lässt Rauschen stehen, zu breit verwischt die Kerne. Das beste *σ* liegt dazwischen und hängt vom Rauschen und von der Größe der Kerne ab.' },
+  aufgabe: { text: 'Stell das Rauschen auf mindestens 0,15 und bring den Fehler nachher trotzdem unter 0,055.', geschafft: (p) => p.rauschen >= 0.149 && rechne(p).nachher < 0.055, lob: 'Zu schmal lässt Rauschen stehen, zu breit verwischt die Kerne. Das beste *σ* hängt vom Rauschen und der Kerngröße ab.' },
   demo: [
-    { text: 'Die Glocke wandert. Nahe Pixel zählen viel, ferne wenig. Heraus kommt jeweils ein Pixel rechts.', dauer: 6, p: { art: 'gauss', sigma: 1.2, x: 25 } },
+    { text: 'Das Fenster wandert. Nahe Pixel zählen viel, ferne wenig. Heraus kommt jeweils ein Pixel im Ergebnis.', dauer: 6, p: { art: 'gauss', sigma: 1.2, x: 25 } },
     { text: 'Eine breitere Glocke löscht das Rauschen, aber die Kerne zerfließen und der Fehler steigt wieder.', dauer: 7, p: { sigma: 3 } },
-    { text: 'Das heiße Pixel ist ein einzelner Turm. Der Gaußfilter verteilt ihn nur, es bleibt ein Hügel.', dauer: 7, p: { sigma: 1, rauschen: 0.03, x: HEISS.x + 1 } },
+    { text: 'Das heiße Pixel ragt als Turm aus der Zeile. Der Gaußfilter verteilt es nur, es bleibt ein Hügel.', dauer: 7, p: { sigma: 1, rauschen: 0.03, x: HEISS.x + 1 } },
     { text: 'Der Median sortiert und nimmt den mittleren Wert. Der Turm verschwindet spurlos.', dauer: 6, p: { art: 'median' } },
   ],
   quellen: [
-    { titel: 'SciPy: gaussian_filter', url: 'https://docs.scipy.org/doc/scipy/reference/generated/scipy.ndimage.gaussian_filter.html' },
+    { titel: 'SciPy: gaussian\\_filter', url: 'https://docs.scipy.org/doc/scipy/reference/generated/scipy.ndimage.gaussian_filter.html' },
     { titel: 'OpenCV: Image Filtering', url: 'https://docs.opencv.org/5.0/main_modules/imgproc_filter.html' },
     { titel: 'Arias-Castro & Donoho 2009: Does median filtering truly preserve edges better than linear filtering?', url: 'https://arxiv.org/abs/math/0612422' },
   ],
@@ -70,54 +72,57 @@ export default {
       ['Separable', 'The kernel splits into row times column. This works for Gaussian and mean.'],
       ['Median', 'Sorts the window and takes the middle value. Outliers drop out.'],
     ],
-    grenze: 'The filter only knows size: small nuclei vanish just like noise. Measure brightness on the raw image. The error is known here only because the image was computed. The bell is drawn compressed, the other windows are chosen about as wide.',
+    grenze: 'The filter only knows size: small nuclei vanish just like noise. Measure brightness on the raw image. The error is known here only because the image was computed. All bells are drawn equally high, the other windows are chosen about as wide.',
     frage: {
       text: 'A straight nerve fibre is exactly 1 pixel wide in the image. What does a 3 × 3 median do to it?',
       antworten: ['It leaves it alone, the median preserves edges', 'It makes it 3 pixels wide and paler', 'It erases it completely'],
       warum: '**It erases it.** In each 3 × 3 window at most 3 of 9 pixels lie on the fibre, so the middle one of the sorted values belongs to the background. For the same reason it removes hot pixels: whatever fills less than half of the window drops out. A Gaussian filter with *σ* = 1 would leave about 40 % of the height.',
     },
-    abb: 'On the left the noisy image with one hot pixel, above it the bell of weights, on the right the result. Drag the bell and change the filter.',
+    abb: 'The yellow window enlarged: the area of each pixel is its weight. Out comes one pixel of the result. Drag the window across the image.',
     regler: { art: { name: 'Filter', wahl: { gauss: 'Gaussian', mittel: 'Mean', median: 'Median' } }, sigma: { name: 'Sigma *σ*' }, rauschen: { name: 'Noise' }, x: { name: 'Column *x*' } },
-    aufgabe: { text: 'Set the noise to at least 0.15 and still bring the error after filtering below 0.055.', lob: 'Too narrow leaves noise behind, too wide blurs the nuclei. The best *σ* lies in between and depends on the noise and on the size of the nuclei.' },
+    aufgabe: { text: 'Set the noise to at least 0.15 and still bring the error after filtering below 0.055.', lob: 'Too narrow leaves noise behind, too wide blurs the nuclei. The best *σ* depends on the noise and the size of the nuclei.' },
     demo: [
-      'The bell moves. Near pixels count a lot, distant ones little. Each position gives one pixel on the right.',
+      'The window moves. Near pixels count a lot, distant ones little. Each position gives one pixel of the result.',
       'A wider bell removes the noise, but the nuclei melt away and the error rises again.',
-      'The hot pixel is a single tower. The Gaussian filter only spreads it out, a hill remains.',
+      'The hot pixel sticks out of the row like a tower. The Gaussian filter only spreads it out, a hill remains.',
       'The median sorts and takes the middle value. The tower vanishes without a trace.',
     ],
-    quellen: ['SciPy: gaussian_filter', 'OpenCV: Image Filtering', 'Arias-Castro & Donoho 2009: Does median filtering truly preserve edges better than linear filtering?'],
+    quellen: ['SciPy: gaussian\\_filter', 'OpenCV: Image Filtering', 'Arias-Castro & Donoho 2009: Does median filtering truly preserve edges better than linear filtering?'],
   },
   szene(k, p) {
-    const F = 0.305, B = NX * F, T = NY * F, H = 2.9, Z = -1.3, XE = -5.15, XA = 5.15, KH = 3.25;
-    const ein = k.zeige(k.m.saeulen(NX, NY, { b: B, t: T, luecke: 0.02 })), aus = k.zeige(k.m.saeulen(NX, NY, { b: B, t: T, luecke: 0.02 })); ein.position.set(XE, 0, Z); aus.position.set(XA, 0, Z);
-    // Glocke für Sigma 1, danach nur gestreckt: Glaskörper, dazu die beiden Kurven g(x) und g(y), aus denen sie besteht. Für gleiche Gewichte ein Kasten
-    const hoeheBei = (q) => Math.exp(-q * q / 2), kurve = Array.from({ length: 37 }, (_, i) => (i - 18) / 6), strich = (l, o) => k.t.strich(l, { hand: 0, ...o }), rund = (q) => Array.from({ length: 49 }, (_, i) => { const w = i / 24 * Math.PI; return [q * Math.cos(w), hoeheBei(q), q * Math.sin(w)]; });
-    const glocke = k.zeige(k.t.gruppe(k.t.drehkoerper(Array.from({ length: 25 }, (_, i) => { const q = 3 * (1 - i / 24); return [q, hoeheBei(q)]; }), { glas: true, umriss: false, kante: 0, alpha: 0.5, schatten: false }), strich(kurve.map((v) => [v, hoeheBei(v) + 0.004, 0]), { px: 2.6 }), strich(kurve.map((v) => [0, hoeheBei(v) + 0.004, v]), { px: 2.6 }), strich(rund(1), { px: 1.4 }), strich(rund(2), { px: 1.1, alpha: 0.7 }), strich(rund(3), { px: 1.8 })));
-    const kasten = k.zeige(k.t.quader(1, 1, 1, { glas: true, px: 1.8, alpha: 0.5 }));
-    const kreuz = k.zeige(k.t.striche(Array.from({ length: 4 }, () => [[0, 0, 0], [0, 0, 0]]), { px: 1.8 })), beine = k.zeige(k.t.striche(Array.from({ length: 4 }, () => [[0, 0, 0], [0, 0, 0]]), { px: 1.1, alpha: 0.6 }));
-    const leer = (n) => Array.from({ length: n }, () => [0, 0, 0]), rahmen = k.zeige(k.f.faden(leer(5), { marke: 'frage', px: 3 })), ziel = k.zeige(k.f.faden(leer(5), { marke: 'frage', px: 3 })), hin = k.zeige(k.f.faden(Array.from({ length: 17 }, (_, i) => [i, 0, 0]), { marke: 'frage', px: 3, fluss: 4 }));
-    let spitze = [0, KH, 0], halb = 1, hoch = 1; const heiss = ein.ort(HEISS.x, HEISS.y, 0), mitte = () => { const [x, , z] = ein.ort(p.x - 1, ZEILE, 0); return [x + XE, z + Z]; };
-    // Steht die Glocke rechts, weicht das Schild nach links aus
-    k.schild(sag('Verrauscht', 'Noisy'), () => [XE + (p.x > 15 ? 0.6 - B / 2 : B / 2 - 0.5), 0.8, Z - T / 2 + 0.2], { dx: 0, dy: -40, handy: false }); k.schild(sag('Gefiltert', 'Filtered'), [XA + B / 2 - 2.6, 0.7, Z - T / 2 + 0.2], { dx: 0, dy: -46 });
-    k.schild(sag('heißes Pixel', 'hot pixel'), [heiss[0] + XE, H + 0.1, heiss[2] + Z], { dx: 34, dy: 74, handy: false }); const name = k.schild(sag('Glocke', 'Bell'), () => spitze, { dx: 0, dy: -44 });
-    k.griff('x', () => [mitte()[0] + halb + 0.45, KH, mitte()[1]], { richtung: [1, 0, 0], proEinheit: 1 / F });
-    let letzte = '';
     return {
-      neu() {
-        const r = rechne(p), xi = Math.round(p.x) - 1, i0 = ZEILE * NX + xi, [mx, mz] = mitte(), neu = letzte !== r.s; letzte = r.s;
-        if (neu) ein.setze((x, y, i) => ({ h: 0.03 + r.ein.d[i] * H, grau: r.ein.d[i] }));
-        aus.setze((x, y, i) => ({ h: 0.03 + r.aus.d[i] * H, grau: klemm(r.aus.d[i], 0, 1), marke: i === i0 ? 'frage' : 0, deck: 0.95 }));
-        const g = p.art === 'gauss', s = p.sigma * F; halb = r.n * F / 2; hoch = g ? 2.1 * p.sigma ** -0.45 : 2.4 * r.n ** -0.45; // breiter heißt flacher, aber gestaucht
-        glocke.visible = g; kasten.visible = !g; glocke.scale.set(s, hoch, s); glocke.position.set(mx, KH, mz); kasten.scale.set(2 * halb, hoch, 2 * halb); kasten.position.set(mx, KH + hoch / 2, mz);
-        spitze = [mx, KH + hoch, mz];
-        const ecken = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([u, v]) => [mx + u * halb, KH, mz + v * halb]); rahmen.setze([...ecken, ecken[0]]);
-        beine.setze(ecken.map(([x, y, z]) => { const u = klemm(x, XE - B / 2, XE + B / 2), v = klemm(z, Z - T / 2, Z + T / 2); return [[x, y, z], [x, u === x && v === z ? 0.3 : 0.02, z]]; }));
-        // Beim Kasten zeigen zwei Streifen auf dem Deckel, dass Zeile und Spalte nacheinander genügen. Der Median hat sie nicht
-        kreuz.visible = p.art === 'mittel'; const f = F / 2, y = KH + hoch + 0.01, a = halb; kreuz.setze([[[-a, y, -f], [a, y, -f]], [[-a, y, f], [a, y, f]], [[-f, y, -a], [-f, y, a]], [[f, y, -a], [f, y, a]]].map((l) => l.map(([u, h, v]) => [mx + u, h, mz + v])));
-        const [ax, , az] = aus.ort(xi, ZEILE, 0), e = [ax + XA, r.aus.d[i0] * H + 0.1, az + Z], q = [(spitze[0] + e[0]) / 2, KH + hoch + 2.2, (spitze[2] + e[2]) / 2];
-        ziel.setze([...aus.fenster(xi, ZEILE, 1, e[1]), aus.fenster(xi, ZEILE, 1, e[1])[0]].map(([x, h, z]) => [x + XA, h, z + Z]));
-        hin.setze(Array.from({ length: 17 }, (_, j) => { const t = j / 16; return spitze.map((v, w) => v * (1 - t) ** 2 + 2 * q[w] * t * (1 - t) + e[w] * t * t); }));
-        name.text = g ? sag('Glocke', 'Bell') : `${r.n} × ${r.n}`;
+      male(z) {
+        const r = rechne(p), { n } = r, h = z.hoch, u = z.u, eng = h || u < 20, xi = Math.round(p.x) - 1, i0 = ZEILE * NX + xi, rad = (n - 1) / 2, y0 = 1.35, bf = z.feld(NX, NY, { x: 0, y: 0, b: h ? 9.2 : 9.4 }).b, xl = h ? 0.7 : 0.8;
+        const ein = z.druck(r.ein, { x: xl, y: y0, b: bf, titel: sag('Verrauscht', 'Noisy'), gitter: false }), aus = z.druck(r.aus, { x: z.B - xl - bf, y: y0, b: bf, titel: sag('Gefiltert', 'Filtered'), gitter: false });
+        // Unter jedem Bild dieselbe Zeile als Höhen, die Linie ist das rauschfreie Bild: der Abstand dazwischen ist der Fehler
+        const yS = ein.y + ein.h + (eng && !h ? 1.6 : 1.35), hS = h ? 4 : 19.3 - yS, H = (v) => yS + hS - 0.12 - (hS - 0.3 - 18 / u) * v, zug = (f, d) => Array.from({ length: 2 * NX }, (_, i) => [f.x + (i + 1 >> 1) * f.s, H(d[ZEILE * NX + (i >> 1)])]), wahr = basis().wahr.d;
+        for (const [f, d, t] of [[ein, r.ein.d, eng ? sag('Linie: ohne Rauschen', 'Line: without noise') : sag(`Zeile ${ZEILE + 1}. Linie: ohne Rauschen`, `Row ${ZEILE + 1}. Line: without noise`)], [aus, r.aus.d, sag('Dieselbe Zeile, gefiltert', 'The same row, filtered')]]) {
+          z.rechteck(f.x - 0.18, yS, f.b + 0.36, hS); z.text(t, f.x - 0.18, yS - 7 / u, { gewicht: 700, max: f.b + 0.36 }); z.stueck([[f.x, H(0)], ...zug(f, d), [f.x + f.b, H(0)]], { farbe: '#8d9691', hebung: 0 });
+          if (f === aus) z.rechteck(f.x + xi * f.s, H(d[i0]), f.s, H(0) - H(d[i0]), { farbe: 'frage', rand: 'tinte', hebung: 0 }); z.linie(zug(f, wahr), { farbe: 'tinte', px: 2 });
+        }
+        z.text(sag('heißes Pixel', 'hot pixel'), ein.mitte(HEISS.x, 0)[0], H(1) - 5 / u, { px: 13, farbe: 'tinte', an: 'mitte' });
+        // Fenster im Bild, am Rand abgeschnitten: Dort spiegelt der Filter. Der Pfeil beginnt oben, in der Zeile selbst liefe er über das heiße Pixel
+        const li = Math.max(0, xi - rad), re = Math.min(NX - 1, xi + rad), [ex, ey] = ein.mitte(re + 0.5, ZEILE - rad + 0.5); z.rechteck(ein.x + li * ein.s, H(1), (re - li + 1) * ein.s, H(0) - H(1), { farbe: null, rand: 'frage', px: 2.5, hebung: 0 });
+        // Das Fenster groß. Fläche je Pixel = Gewicht, oben und links die zwei Glocken. Beim Median: sortiert, das mittlere Pixel gewinnt
+        const med = p.art === 'median', glocke = p.art === 'gauss', g = glocke ? gauss1(p.sigma) : new Float64Array(n).fill(1), gm = Math.max(...g), hg = 1.2;
+        const werte = Float32Array.from(summanden(r.ein, { b: n, h: n, d: new Float64Array(n * n) }, xi, ZEILE), (q) => q.wert), w = { b: n, h: n, d: med ? werte.sort() : werte };
+        const xm = h ? 2.4 : ein.x + ein.b + 0.95 + hg + 0.28, f = z.druck(w, { x: xm, y: h ? yS + hS + 1.45 + hg : y0 + hg + 0.3, b: h ? 6.2 : aus.x - 1.3 - xm, ton: glocke ? () => 0 : null, gitter: glocke ? false : undefined });
+        if (glocke) w.d.forEach((v, i) => { const s = f.s * Math.sqrt(g[i % n] * g[Math.floor(i / n)]) / gm; if (s * u < 0.7) return; const [x, y] = f.mitte(i % n, Math.floor(i / n)); z.rechteck(x - s / 2, y - s / 2, s, s, { farbe: druckgrau(v), hebung: 0 }); });
+        else if (f.s * u >= 36) z.zahlen(f, w, (v) => fest(v, 2), { px: 13 });
+        z.text(med ? !h && eng ? sag(`${n} × ${n} sortiert`, `${n} × ${n} sorted`) : sag(`${n} × ${n} Werte, sortiert`, `${n} × ${n} values, sorted`) : sag('Fläche = Gewicht', 'Area = weight'), f.x - 0.18, (med ? f.y - 0.18 : h ? f.y - 0.38 - hg : ein.y - 0.18) - 7 / u, { gewicht: 700, max: h ? f.b + 0.6 : aus.x - f.x - 0.4 });
+        if (!med) {
+          const oben = f.y - 0.28, links = f.x - 0.28, c = glocke ? 'papier' : 'tinte', stufe = (i) => (i + 1 >> 1) * f.s, hoch = (i) => hg * g[i >> 1] / gm, reihe = Array.from({ length: 2 * n }, (_, i) => i);
+          z.stueck([[f.x, oben], ...reihe.map((i) => [f.x + stufe(i), oben - hoch(i)]), [f.x + f.b, oben]]); z.stueck([[links, f.y], ...reihe.map((i) => [links - hoch(i), f.y + stufe(i)]), [links, f.y + f.h]]);
+          const px = eng ? 12.5 : 15; z.text('*g*(*x*)', f.x + 0.15, oben - hg + 16 / u, { px, farbe: c }); z.text('*g*(*y*)', links - (glocke ? 0.12 : hg / 2), f.y + 16 / u, { px, farbe: c, an: glocke ? 'rechts' : 'mitte' });
+        }
+        // Heraus kommt ein Pixel
+        const wert = { b: 1, h: 1, d: [r.aus.d[i0]] }, s = z.druck(wert, { x: h ? 13.6 : f.x + f.b - 2.6, y: h ? f.y + 0.9 : yS + 1.5, b: 2.6 }), gelb = { farbe: 'frage', px: 3, saum: true }, sm = s.x + s.b / 2; z.zahlen(s, wert, (v) => fest(v, 2), { px: 17 });
+        const satz = med ? sag(`Platz ${(n * n + 1) / 2} von ${n * n}`, `rank ${(n * n + 1) / 2} of ${n * n}`) : glocke ? sag('gewichtetes Mittel', 'weighted mean') : sag(`Mittel aus ${n * n}`, `mean of ${n * n}`); z.text(satz, h ? sm : s.x + s.b + 0.18, s.y + s.h + 0.3 + 17 / u, { an: h ? 'mitte' : 'rechts', gewicht: 700, max: h ? 8 : s.x + s.b - ein.x - ein.b - 0.4 });
+        if (re - li + 1 < n) z.text(sag('am Rand gespiegelt', 'mirrored at the border'), h ? sm : s.x + s.b + 0.18, s.y + s.h + 0.3 + 36 / u, { px: 13.5, an: h ? 'mitte' : 'rechts', max: h ? 8 : s.x + s.b - ein.x - ein.b - 0.4 });
+        if (h) z.pfeil([f.x + f.b + 0.35, s.y + s.h / 2], [s.x - 0.35, s.y + s.h / 2], gelb);
+        else { z.pfeil([ex, ey], [f.x - (med ? 0.4 : 0.55 + hg), f.y + f.h * 0.3], gelb); z.pfeil([sm, f.y + f.h + 0.1], [sm, s.y - 0.35], gelb); const [ax, ay] = aus.mitte(xi, ZEILE); z.linie([[s.x + s.b + 0.15, s.y + 0.6], [aus.x - 0.85, aus.y + aus.h * 0.72], [ax - 0.15, ay + aus.s / 2 + 0.25]], { ...gelb, glatt: true, pfeil: true }); }
+        z.rahmen(ein, (li + re) / 2, ZEILE, re - li + 1, { m: n }); z.rahmen(f, rad, rad, n); if (med) z.rahmen(f, rad, rad, 1, { dick: 2.5 }); z.rahmen(s, 0, 0, 1); z.rahmen(aus, xi, ZEILE, 1, { dick: 2.5, aussen: 0.1 });
+        for (const q of [ein, aus]) z.zeig(q, (x) => k.setze('x', x + 1));
       },
     };
   },

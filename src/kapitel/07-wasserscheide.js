@@ -6,13 +6,18 @@ const NX = 48, NY = 30, R = 10, MITTE = 15, VOLL = 11;
 // Verrauschte Maske: gewellter Rand und je drei Löcher von einem Pixel, fest gewählt, damit das Bild immer gleich bleibt
 const WELLE = [[0.035, 5, 1.1, 0.028, 8, 4], [0.03, 5, 3.9, 0.035, 8, 0.6]], LOCH = [[[5, 0], [-6, 4], [-5, -3]], [[-5, -2], [3, -6], [6, 4]]];
 const drin = (u, v, i, rauschen) => { if (!rauschen) return Math.hypot(u, v) <= R; const w = Math.atan2(v, u), [a, m, f, b, n, g] = WELLE[i]; return Math.hypot(u, v) <= R * (1 + a * Math.sin(m * w + f) + b * Math.sin(n * w + g)); };
-let merk = { s: '' };
-/** Maske, Gelände, Quellen und Gebiete zu einer Einstellung; der Wasserstand ändert daran nichts */
-function rechne(p) {
-  const s = `${p.d}|${p.h}|${p.maske}`; if (merk.s === s) return merk;
+let form = { s: '' }, merk = { s: '' };
+/** Maske und Gelände: Sie hängen nur an Abstand und Maske, nicht an der Mindesttiefe */
+function gelaendeform(p) {
+  const s = `${p.d}|${p.maske}`; if (form.s === s) return form;
   const x0 = NX / 2 - 0.5, rauschen = p.maske === 'rauschen', mitten = [x0 - p.d / 2, x0 + p.d / 2].map((m) => (rauschen ? Math.round(m) : m));
   const maske = male(NX, NY, (x, y) => (mitten.some((m, i) => drin(x - m, y - MITTE, i, rauschen)) && !(rauschen && mitten.some((m, i) => LOCH[i].some(([u, v]) => x - m === u && y - MITTE === v))) ? 1 : 0), Uint8Array);
-  const D = distanz(maske), L = wende(D, (v) => VOLL - v), alle = gipfel(D, maske), quellen = alle.filter((q) => q.prominenz >= p.h && q.prominenz > 0.01).sort((a, b) => a.x - b.x || a.y - b.y);
+  const D = distanz(maske); return form = { s, maske, mitten, L: wende(D, (v) => VOLL - v), alle: gipfel(D, maske) };
+}
+/** Dazu Quellen und Gebiete; der Wasserstand ändert daran nichts */
+function rechne(p) {
+  const s = `${p.d}|${p.h}|${p.maske}`; if (merk.s === s) return merk;
+  const { maske, mitten, L, alle } = gelaendeform(p), quellen = alle.filter((q) => q.prominenz >= p.h && q.prominenz > 0.01).sort((a, b) => a.x - b.x || a.y - b.y);
   const start = leer(NX, NY, Int32Array); quellen.forEach((q, i) => { start.d[q.y * NX + q.x] = i + 1; });
   const w = wasserscheide(L, start, maske), damm = male(NX, NY, (x, y, i) => { const m = w.marken.d[i]; return m && [[1, 0], [0, 1]].some(([u, v]) => { const n = x + u < NX && y + v < NY ? w.marken.d[(y + v) * NX + x + u] : 0; return n && n !== m; }) ? 1 : 0; }, Uint8Array);
   let flaeche = 0; for (const v of maske.d) flaeche += v;
@@ -20,6 +25,19 @@ function rechne(p) {
 }
 const pegelstand = (p) => p.stand / 100 * VOLL;
 const nass = (p) => { const g = rechne(p), s = pegelstand(p); let n = 0; for (const v of g.pegel) if (v <= s) n++; return n / g.flaeche; };
+/** Mehr als acht Quellen gibt es nur bei der verrauschten Maske. Nummer 9 und 10 bekommen eigenes Papier, sonst sähe 9 aus wie 1 */
+const ton = (m) => (m <= 8 ? m : m === 9 ? '#8a1f6a' : '#d9b48a');
+let lager = {};
+/** Das Gelände ändert sich nur mit der Maske. Es liegt fertig gezeichnet bereit, denn die Schatten der Schichten kosten viel Zeit */
+function gelaende(z, L, o) {
+  const s = [z.u, z.dpr, z.B, ...Object.values(o)].join('|');
+  if (lager.L !== L || lager.s !== s) {
+    const c = lager.c ?? document.createElement('canvas'), g = z.g; c.width = z.B * z.u * z.dpr; c.height = z.H * z.u * z.dpr;
+    z.g = c.getContext('2d'); z.g.setTransform(z.dpr, 0, 0, z.dpr, 0, 0);
+    try { lager = { L, s, c, f: z.schichten(L, { ...o, ton: (t) => 0.2 + 0.74 * t }) }; } finally { z.g = g; }
+  }
+  z.g.drawImage(lager.c, 0, 0, z.B * z.u, z.H * z.u); return lager.f;
+}
 const FORMEL = (d) => (d >= 2 * R ? R : R - Math.sqrt(R * R - d * d / 4));
 
 export default {
@@ -94,21 +112,23 @@ export default {
   szene(k, p) {
     return {
       male(z) {
-        const g = rechne(p), s = pegelstand(p), h = z.hoch, naß = wende(g.gebiet, (m, i) => (m && g.pegel[i] <= s && !g.damm.d[i] ? m : 0), Int32Array), damm = wende(g.damm, (v, i) => (v && g.pegel[i] <= s ? 1 : 0), Uint8Array);
-        const b = h ? 19 : 19.4, x0 = 0.6, f = z.schichten(g.L, { x: x0, y: 1.3, b, stufen: 9, von: 0, bis: VOLL, titel: sag('Gelände von oben, Schichten je 1,2 Pixel', 'Terrain from above, layers of 1.2 pixels'), ton: (t) => 0.2 + 0.74 * t });
-        z.marken(f, naß, { hebung: 0.05, deck: 0.94 }); z.marken(f, damm, { farbe: 'tinte', hebung: 0.05 }); g.quellen.forEach((q, i) => z.kreis(...f.mitte(q.x, q.y), 0.26, { farbe: i + 1, rand: 'papier', px: 2.5 }));
+        const g = rechne(p), s = pegelstand(p), h = z.hoch, eng = !h && z.u < 20, naß = wende(g.gebiet, (m, i) => (m && g.pegel[i] <= s && !g.damm.d[i] ? m : 0), Int32Array), damm = wende(g.damm, (v, i) => (v && g.pegel[i] <= s ? 1 : 0), Uint8Array);
+        const b = h ? 19 : 19.4, x0 = 0.6, f = gelaende(z, g.L, { x: x0, y: 1.3, b, stufen: 9, von: 0, bis: VOLL, titel: sag('Gelände von oben, Schichten je 1,2 Pixel', 'Terrain from above, layers of 1.2 pixels') });
+        z.marken(f, naß, { farbe: ton, hebung: 0.05, deck: 0.94 }); z.marken(f, damm, { farbe: 'tinte', hebung: 0.05 }); g.quellen.forEach((q, i) => z.kreis(...f.mitte(q.x, q.y), 0.26, { farbe: ton(i + 1), rand: 'papier', px: 2.5 }));
         // Schnitt durch die Mitte beider Zellen, genau unter dem Gelände
         const y1 = f.y + f.h + 1.3, hoehe = h ? 3.5 : 5, boden = y1 + hoehe, H = (v) => boden - 0.25 - (hoehe - 0.7) * v / VOLL, wert = (x) => g.L.d[MITTE * NX + x], X = (x) => f.x + x * f.s;
         const [, ly] = f.mitte(0, MITTE); z.linie([[f.x - 0.4, ly], [f.x + f.b + 0.4, ly]], { farbe: 'tinte', px: 2, strich: true, saum: 'papier' });
         z.rechteck(f.x - 0.18, y1, f.b + 0.36, hoehe); z.text(sag('Schnitt entlang der Linie', 'Section along the line'), f.x - 0.18, y1 - 0.28, { gewicht: 700 });
-        for (let x = 0; x < NX; x++) { const m = naß.d[MITTE * NX + x], d = damm.d[MITTE * NX + x]; if (m) z.rechteck(X(x), H(s), f.s + 0.02, H(wert(x)) - H(s), { farbe: m, hebung: 0 }); if (d) z.rechteck(X(x), H(Math.min(VOLL, s + 1)), f.s, H(wert(x)) - H(Math.min(VOLL, s + 1)), { farbe: 'tinte', hebung: 0 }); }
+        for (let x = 0; x < NX; x++) { const m = naß.d[MITTE * NX + x], d = damm.d[MITTE * NX + x]; if (m) z.rechteck(X(x), H(s), f.s + 0.02, H(wert(x)) - H(s), { farbe: ton(m), hebung: 0 }); if (d) z.rechteck(X(x), H(Math.min(VOLL, s + 1)), f.s, H(wert(x)) - H(Math.min(VOLL, s + 1)), { farbe: 'tinte', hebung: 0 }); }
         z.stueck([[f.x, boden], ...Array.from({ length: NX }, (_, x) => [[X(x), H(wert(x))], [X(x + 1), H(wert(x))]]).flat(), [f.x + f.b, boden]], { farbe: '#8d9691', hebung: 0 });
         z.linie([[f.x, H(s)], [f.x + f.b, H(s)]], { farbe: 'tinte', px: 1.5, strich: true });
-        if (p.maske === 'sauber' && p.d < 2 * R && g.tiefe > 0) z.schild(sag('Sattel', 'Saddle'), X(NX / 2), H(VOLL) - 0.1, { zu: [X(NX / 2), H(wert(NX / 2 - 1))] });
-        k.griff('stand', f.x + 1.1, H(s), { richtung: 'y', proEinheit: -100 / (hoehe - 0.7) });
+        if (p.maske === 'sauber' && p.d < 2 * R && g.tiefe > 0) z.schild(sag('Sattel', 'Saddle'), X(NX / 2) + 0.4 + 36 / z.u, y1 + 0.15 + 13 / z.u, { zu: [X(NX / 2), H(wert(NX / 2 - 1))] });
+        k.griff('stand', f.x + f.b - 0.9, H(s), { richtung: 'y', proEinheit: -100 / (hoehe - 0.7) });
         // Eingang und Ergebnis
-        const e = z.druck(g.maske, h ? { x: 0.6, y: boden + 1.1, b: 7, titel: sag('Maske', 'Mask') } : { x: 21.4, y: 1.3, b: 8, titel: sag('Maske', 'Mask'), unten: sag('Ein Fleck oder zwei Zellen?', 'One blob or two cells?') });
-        const a = z.leer(NX, NY, h ? { x: 12.4, y: boden + 1.1, b: 7, titel: sag('Ergebnis', 'Result') } : { x: 21.4, y: f.y + f.h + 1.3 - (8 * NY / NX - hoehe) - 1.2, b: 8, titel: sag('Ergebnis', 'Result') }); z.marken(a, naß); if (h) z.pfeil([8.5, boden + 3.3], [11.6, boden + 3.3], { px: 3 }); else z.pfeil([25.4, e.y + e.h + 1.3], [25.4, a.y - 1.2], { px: 3 });
+        const e = z.druck(g.maske, h ? { x: 0.6, y: boden + 1.1, b: 7, titel: sag('Maske', 'Mask') } : { x: 21.4, y: 1.3, b: 8, titel: sag('Maske', 'Mask') });
+        const a = z.leer(NX, NY, h ? { x: 12.4, y: boden + 1.1, b: 7, titel: sag('Ergebnis', 'Result') } : { x: 21.4, y: f.y + f.h + 1.3 - (8 * NY / NX - hoehe) - 1.2, b: 8, titel: sag('Ergebnis', 'Result') }); z.marken(a, naß, { farbe: ton });
+        if (h) z.pfeil([8.5, boden + 3.3], [11.6, boden + 3.3], { px: 3 });
+        else { const ende = z.absatz(sag('Ein Fleck oder zwei Zellen?', 'One blob or two cells?'), e.x - 0.18, e.y + e.h + 0.18 + 17 / z.u, eng ? 7 : 8.4, { px: 13.5 }); z.pfeil([25.4, ende + 12 / z.u], [25.4, a.y - 0.33 - 22 / z.u], { px: 3 }); }
         k.griff('d', ...e.mitte(g.mitten[1], MITTE), { proEinheit: 2 / e.s });
       },
     };

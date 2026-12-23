@@ -1,13 +1,14 @@
-// Verlust und Maß: zwei Masken übereinander. Höhe heißt, wie viele Masken ein Pixel decken, daraus wachsen IoU, Dice und Genauigkeit
-import { male, distanz, wende, vergleich, fest } from '../rechnen.js';
+// Verlust und Maß: zwei Masken übereinander. Treffer, zu viel und fehlt sind drei Papiere, dieselben Stücke liegen als Streifen auf einem Maßstab von 0 bis 1
+import { male, leer, distanz, wende, vergleich, fest, zahl, klemm } from '../rechnen.js';
 import { sag } from '../sprache.js';
 
-const N = 56, CX = 20, CY = 28, N2 = N * N;
+// Mitten auf den Ecken zwischen den Pixeln: Eine Scheibe mit Radius 10 ist genau 20 Pixel breit
+const N = 56, CX = 20.5, CY = 27.5, N2 = N * N;
 const scheibe = (x0, r) => male(N, N, (x, y) => (Math.hypot(x - x0, y - CY) <= r ? 1 : 0), Uint8Array);
-/** Größter Weg von a zum nächsten Pixel von b: {weg, von, nach} */
+/** Größter Weg von a zum nächsten Pixel von b: {weg, von, nach}. Bei Gleichstand nahe der Mittelzeile und rechts */
 function weit(a, b) {
   const D = distanz(wende(b, (v) => 1 - v, Uint8Array)); let von = -1, weg = -1;
-  for (let i = 0; i < N2; i++) if (a.d[i] && D.d[i] > weg + 1e-6 || (a.d[i] && D.d[i] > weg - 1e-6 && Math.abs(Math.floor(i / N) - CY) < Math.abs(Math.floor(von / N) - CY))) { weg = D.d[i]; von = i; }
+  for (let i = 0; i < N2; i++) if (a.d[i] && D.d[i] > weg + 1e-6 || (a.d[i] && D.d[i] > weg - 1e-6 && Math.abs(Math.floor(i / N) - CY) <= Math.abs(Math.floor(von / N) - CY))) { weg = D.d[i]; von = i; }
   let nach = von, best = Infinity; for (let i = 0; i < N2; i++) if (b.d[i]) { const q = Math.hypot(i % N - von % N, Math.floor(i / N) - Math.floor(von / N)); if (q < best) { best = q; nach = i; } }
   return { weg, von, nach };
 }
@@ -15,7 +16,8 @@ let merk = { s: '' };
 function rechne(p) {
   const s = `${p.s}|${p.rp}|${p.r}`; if (merk.s === s) return merk;
   const wahr = scheibe(CX, p.r), da = scheibe(CX + p.s, p.rp), hin = weit(da, wahr), her = weit(wahr, da);
-  return merk = { s, wahr, da, ...vergleich(da, wahr), hd: hin.weg >= her.weg ? hin : her };
+  const stuecke = wende(da, (v, i) => (v ? (wahr.d[i] ? 3 : 1) : wahr.d[i] ? 2 : 0), Uint8Array);
+  return merk = { s, wahr, da, stuecke, ...vergleich(da, wahr), hd: hin.weg >= her.weg ? hin : her };
 }
 
 export default {
@@ -34,7 +36,7 @@ export default {
     antworten: [{ t: 'Fast nichts, eine leere Maske schafft das auch', richtig: true }, { t: 'Es findet 99 % der Kerne, nur Ränder sind ungenau' }, { t: 'Der Dice-Wert liegt dann ebenfalls bei etwa 0,99' }],
     warum: '**Fast nichts.** Eine leere Maske hat alle 99 % Hintergrund richtig und keinen einzigen Kern gefunden. Ihr Dice-Wert ist 0. Die Genauigkeit zählt jedes Pixel gleich, also entscheidet die häufige Klasse. IoU und Dice lassen den richtig erkannten Hintergrund weg und zeigen den Fehler sofort.',
   },
-  abb: 'Höhe heißt: so viele Masken decken das Pixel. IoU vergleicht Grundflächen, Dice Volumen, Genauigkeit alle Pixel. Verschieb die Vorhersage.',
+  abb: 'Zwei Masken und dieselben Stücke als Streifen: Links liegt der Zähler, der ganze Streifen ist der Nenner. Zieh an der Vorhersage.',
   regler: [
     { id: 's', name: 'Verschiebung', min: 0, max: 19, schritt: 1, wert: 6, einheit: 'px' },
     { id: 'rp', name: 'Radius Vorhersage', min: 3, max: 16, schritt: 1, wert: 10, einheit: 'px' },
@@ -53,7 +55,7 @@ export default {
   demo: [
     { text: 'Vorhersage und Wahrheit decken sich. Jedes Pixel des Objekts ist ein Treffer, IoU und Dice sind 1.', dauer: 6, p: { s: 0, rp: 12, r: 12 } },
     { text: 'Verrutscht die Vorhersage, gehen Treffer verloren. Dice zählt sie doppelt und sinkt langsamer als IoU.', dauer: 7, p: { s: 9 } },
-    { text: 'Ein kleines Objekt, ganz verfehlt. Die Genauigkeit bleibt über 98 %, denn fast alles ist Hintergrund.', dauer: 7, p: { s: 8, rp: 3, r: 3 } },
+    { text: 'Ein kleines Objekt, ganz verfehlt. Die Genauigkeit liegt trotzdem bei 98 %, denn fast alles ist Hintergrund.', dauer: 7, p: { s: 8, rp: 3, r: 3 } },
     { text: 'Zu groß gemalt: Kein Pixel des Objekts fehlt, trotzdem sinken IoU und Dice durch die falschen Pixel.', dauer: 7, p: { s: 0, rp: 16, r: 10 } },
   ],
   quellen: [
@@ -75,58 +77,56 @@ export default {
       antworten: ['Almost nothing, an empty mask does that too', 'It finds 99 % of the nuclei, only edges are off', 'The Dice score is then about 0.99 as well'],
       warum: '**Almost nothing.** An empty mask gets the full 99 % of background right and has not found a single nucleus. Its Dice score is 0. Accuracy counts every pixel the same, so the more common class decides. IoU and Dice leave out the correctly recognised background and show the error at once.',
     },
-    abb: 'Height means: this many masks cover the pixel. IoU compares base areas, Dice volumes, accuracy all pixels. Move the prediction.',
+    abb: 'Two masks and the same pieces as strips: the numerator lies on the left, the whole strip is the denominator. Drag the prediction.',
     regler: { s: { name: 'Shift' }, rp: { name: 'Prediction radius' }, r: { name: 'Object radius' } },
     aufgabe: { text: 'Miss the object completely and still reach more than 97 % accuracy.', lob: 'Not a single hit, and yet more than 97 % of the pixels are correct: almost everything is background. IoU and Dice are at 0.' },
     demo: [
       'Prediction and truth coincide. Every pixel of the object is a hit, IoU and Dice are 1.',
       'If the prediction slips, hits are lost. Dice counts them twice and falls more slowly than IoU.',
-      'A small object, missed completely. Accuracy stays above 98 %, because almost everything is background.',
+      'A small object, missed completely. Accuracy is still 98 %, because almost everything is background.',
       'Painted too large: no pixel of the object is missing, yet IoU and Dice drop because of the wrong pixels.',
     ],
   },
   szene(k, p) {
-    const S = 9.2, F = S / N, X = -5.3, Z = -1.25, LAGE = 0.66, H = 5, XS = [2, 5.2, 8.4], ZS = -3.3, W = 2.1;
-    const feld = k.zeige(k.m.saeulen(N, N, { b: S, t: S })); feld.position.set(X, 0, Z);
-    const ort = (x, y, h) => { const [a, , c] = feld.ort(x, y, 0); return [a + X, h, c + Z]; };
-    // Drei Säulen gleicher Höhe, gestapelt aus vier Anteilen: Treffer, richtiger Hintergrund, falsch positiv, falsch negativ
-    const teile = Array.from({ length: 4 }, () => { const q = k.zeige(k.m.saeulen(3, 1, { b: 9.6, t: 3.2, luecke: 1 - W / 3.2 })); q.position.set(XS[1], 0, ZS); return q; });
-    let nacht = false; const ART = [{ marke: 'treffer' }, { grau: 0.84 }, { marke: 'falschpositiv' }, { marke: 'falschnegativ' }]; // im Dunkeln wird der Hintergrund dunkler, sonst sieht man die hellen Linien davor nicht
-    const marke = XS.map(() => k.zeige(k.t.strich(Array.from({ length: 5 }, () => [0, 0, 0]), { px: 3 })));
-    const NAME = ['IoU', 'Dice', sag('Genauigkeit', 'Accuracy')], zahlen = () => { const q = rechne(p); return [q.iou, q.dice, q.genau]; };
-    const karten = XS.map((x, i) => { const c = k.zeige(k.f.karte(3, 2.4, (g, B, Hk, stil) => {
-      if (nacht !== stil.dunkel) { nacht = stil.dunkel; ART[1].grau = nacht ? 0.4 : 0.84; zeichneFeld(); }
-      g.textAlign = 'center'; g.font = `italic ${B * 0.15}px serif`; g.fillText(NAME[i], B / 2, Hk * 0.34); g.font = `700 ${B * 0.27}px serif`; g.fillText(i < 2 ? fest(zahlen()[i], 2) : `${fest(100 * zahlen()[i], 1)} %`, B / 2, Hk * 0.83);
-    })); c.rotation.x = -Math.PI / 2; c.position.set(x, 0.05, 0.9); return c; });
-    // Hausdorff-Abstand als Stab zwischen zwei Pfosten
-    const stab = k.zeige(k.t.pfeil([0, 0, 0], [1, 0, 0], { px: 2.4, doppelt: true, spitze: 0.26 })), pfosten = k.zeige(k.t.striche([[[0, 0, 0], [0, 1, 0]], [[0, 0, 0], [0, 1, 0]]], { px: 1.6 }));
-    const enden = () => { const { von, nach } = rechne(p).hd, o = (i) => ort(i % N, Math.floor(i / N), 2 * LAGE + 0.75); return [o(von), o(nach)]; };
-    const mitte = (wahl) => { // das Pixel dieser Sorte, das am tiefsten in seiner Fläche liegt, bei Gleichstand das vordere
-      const { wahr, da } = rechne(p), D = distanz(wende(da, (v, i) => (wahl(v, wahr.d[i]) ? 1 : 0), Uint8Array)); let best = 0.5, wo = null;
-      for (let i = 0; i < N2; i++) { const w = D.d[i] + 0.012 * Math.floor(i / N); if (D.d[i] > 0.5 && w > best) { best = w; wo = i; } } return wo;
-    };
-    const wo = {}, zeigt = (n, h) => () => { const i = wo[n] ?? CY * N + CX; return ort(i % N, Math.floor(i / N), h * LAGE); };
-    const s1 = k.schild(sag('Treffer', 'hit'), zeigt('tp', 2), { dx: -8, dy: -84 }), s2 = k.schild(sag('nur Vorhersage', 'prediction only'), zeigt('fp', 1), { dx: k.handy ? 58 : 100, dy: 56 }), s3 = k.schild(sag('nur Wahrheit', 'truth only'), zeigt('fn', 1), { dx: -40, dy: 66 });
-    const s4 = k.schild('Hausdorff', () => { const [a, b] = enden(); return a.map((v, i) => (v + b[i]) / 2); }, { dx: 62, dy: -52 });
-    const s5 = k.schild(sag('Dice-Verlust', 'Dice loss'), () => [XS[1], H * (1 + rechne(p).dice) / 2, ZS + W / 2], { dx: 4, dy: -96, handy: false });
-    k.schild(sag('Hintergrund', 'background'), () => [XS[2] + W / 2, H * 0.45, ZS], { dx: 56, dy: 6, handy: false });
-    k.griff('s', () => ort(CX + p.s + p.rp + 3, CY, 0.2), { richtung: [1, 0, 0], proEinheit: 1 / F });
-    if (!k.handy) k.griff('rp', () => ort(CX + p.s, CY + p.rp + 3, 0.2), { richtung: [0, 0, 1], proEinheit: 1 / F });
-    /** Pixelfeld und die drei Säulen */
-    function zeichneFeld() {
-      const { wahr, da, tp, fp, fn, tn } = rechne(p), n = tp + fp + fn;
-      feld.setze((x, y, i) => { const a = da.d[i], b = wahr.d[i]; return a || b ? { h: (a + b) * LAGE, marke: a && b ? 'treffer' : a ? 'falschpositiv' : 'falschnegativ', deck: 0.9 } : { h: 0.04, ...ART[1] }; });
-      const anteil = [[tp / n, 0, fp / n, fn / n], [2 * tp / (n + tp), 0, fp / (n + tp), fn / (n + tp)], [tp / N2, tn / N2, fp / N2, fn / N2]], fuss = anteil.map(() => 0);
-      teile.forEach((t, j) => t.setze((x) => { const h = anteil[x][j] * H, f = fuss[x]; fuss[x] += h; return h < 1e-4 ? { weg: true } : { h, fuss: f, ...ART[j], deck: 0.9 }; }));
-    }
+    const BODEN = leer(N, N), GRUND = '#dadcdb'; let anfang = [0, 0];
     return {
-      neu() {
-        const q = rechne(p); zeichneFeld();
-        [q.iou, q.dice, q.genau].forEach((v, i) => { const w = W / 2 + 0.05; marke[i].setze([[-w, -w], [w, -w], [w, w], [-w, w], [-w, -w]].map(([a, c]) => [XS[i] + a, v * H + 0.02, ZS + c])); });
-        karten.forEach((c) => c.neu());
-        wo.tp = mitte((a, b) => a && b); wo.fp = mitte((a, b) => a && !b); wo.fn = mitte((a, b) => !a && b); s1.sichtbar = wo.tp !== null; s2.sichtbar = wo.fp !== null; s3.sichtbar = wo.fn !== null; s5.sichtbar = q.dice < 0.97;
-        const [a, b] = enden(), hat = q.hd.weg > 0.5; stab.visible = pfosten.visible = hat; s4.sichtbar = hat;
-        if (hat) { stab.setze(a, b); pfosten.setze([a, b].map((o) => [[o[0], 0.1, o[2]], [o[0], o[1] + 0.2, o[2]]])); }
+      male(z) {
+        const h = z.hoch, u = z.u, q = rechne(p), { tp, fp, fn, tn } = q, px = h ? 13 : 14, klein = u < 21;
+        // Beide Masken übereinander, in drei Stücke zerlegt
+        const f = z.druck(BODEN, { x: 0.8, y: 1.6, b: z.feld(N, N, { x: 0, y: 0, b: h ? 12.2 : 16.7 }).b, titel: sag('Zwei Masken übereinander', 'Two masks on top of each other'), ton: () => 0.865, gitter: true });
+        z.marken(f, q.stuecke, { hebung: 0.05 }); z.schnitt(f, q.wahr, { voll: true, px: 1.6 }); z.schnitt(f, q.da, { px: 1.6 });
+        const [mx, my] = f.mitte(CX, CY), vx = mx + p.s * f.s, rand = (x, r, a) => [x + a * 0.71 * r * f.s, my + a * 0.71 * r * f.s], w = rand(mx, p.r, -1), v = rand(vx, p.rp, 1);
+        if (q.hd.weg > 0.5) {
+          const [a, b] = [q.hd.von, q.hd.nach].map((i) => f.mitte(i % N, Math.floor(i / N))), m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], t = `Hausdorff ${fest(q.hd.weg, 1)} px`, tb = z.textbreite(t, px, 600) / 2 + 0.3, links = m[0] < mx;
+          // Liegt der weiteste Weg links, steht das Schild unten links, sonst oben rechts: dort ist neben den Griffen Platz
+          const x = links ? Math.max(f.x + tb, Math.min(m[0], vx - 0.8 - tb)) : Math.min(f.x + f.b - tb, Math.max(m[0], mx + 0.8 + tb)), y = my + (links ? 1 : -1) * (Math.max(p.r, p.rp) * f.s + 1.1);
+          z.linie([m, [klemm(m[0], x - tb + 0.3, x + tb - 0.3), y]], { farbe: 'frage', px: 2, saum: true }); z.linie([a, b], { farbe: 'frage', px: 4, saum: true }); for (const c of [a, b]) z.kreis(...c, 4.5 / u, { farbe: 'frage', rand: 'tinte' }); z.schild(t, x, y, { farbe: 'frage', px });
+        }
+        // Schilder neben die Griffe, notfalls darunter
+        const wt = sag('Wahrheit', 'Truth'), vt = sag('Vorhersage', 'Prediction'), [wb, vb] = [wt, vt].map((q) => z.textbreite(q, px, 600) / 2 + 0.3), g = 14 / u, gy = my + p.rp * f.s + 1.1, x1 = Math.min(f.x + f.b - vb, Math.max(v[0] + 1.9, vx + g + 0.2 + vb));
+        z.schild(wt, Math.max(f.x + wb, Math.min(w[0] - 1.6, mx - g - 0.2 - wb)), w[1] - 1.4, { zu: w, px }); z.schild(vt, x1, x1 - vb < vx + g ? gy + g + 0.7 : v[1] + 1.4, { zu: v, px });
+        // Die Vorhersage liegt lose: Man fasst sie irgendwo im Bild an und schiebt
+        z.zeigFrei(f.x, f.y, f.b, f.h, (x, y, art) => { if (art === 'start') anfang = [x, p.s]; else k.setze('s', anfang[1] + (x - anfang[0]) / f.s); });
+        // Dieselben Stücke als Streifen: links der Zähler, der ganze Streifen ist der Nenner
+        const P = [['treffer', tp, sag('Treffer', 'hit')], ['falschpositiv', fp, sag('zu viel', 'too much')], ['falschnegativ', fn, sag('fehlt', 'missing')], [GRUND, tn, sag('Hintergrund', 'background')]], [T, F, W, H] = P;
+        const reihen = [['IoU', sag('gemeinsam durch gesamt', 'shared over total'), [T], q.iou], ['Dice', sag('gemeinsam zählt doppelt', 'shared counts twice'), [T, T], q.dice], [sag('Genauigkeit', 'Accuracy'), klein && !h ? sag('richtig / alle', 'correct / all') : sag('richtig durch alle Pixel', 'correct over all pixels'), [T, H], q.genau]];
+        const x0 = h ? 0.62 : f.x + f.b + 1.1, y0 = h ? f.y + f.h + 0.9 : f.y - 0.18, b = 30 - 0.6 - x0 - (h ? 10 : 0), hoch = h ? 23.6 - y0 : f.h + 0.36, l = x0 + 0.5, br = b - 1, je = (hoch - (h ? 1 : 1.3)) / 3, dick = h ? 1.15 : klein ? 1.9 : 2.7;
+        z.rechteck(x0, y0, b, hoch); if (!h) z.text(sag('Dieselben Stücke als Streifen', 'The same pieces as strips'), x0, y0 - 7 / u, { gewicht: 700, max: b });
+        reihen.forEach(([name, sinn, zaehler, wert], j) => {
+          const y = y0 + (h ? 0.15 : 0.2) + j * je, ys = y + (h ? 0.95 : klein ? 1.15 : 1.1), yu = ys + dick + 0.22, alle = [...zaehler, F, W], ganz = alle.reduce((s, e) => s + e[1], 0), e = z.text(name, l, ys - 6 / u, { farbe: 'tinte', gewicht: 700, px: klein ? 15 : 17 }); let x = l;
+          z.text(sinn, l + e + 0.4, ys - 6 / u, { farbe: 'blass', px: klein ? 12.5 : 13.5, max: br - e - (h ? 3.4 : 0.35) });
+          for (const [c, n] of alle) { const s = n / ganz * br; if (s * u > 0.3) z.rechteck(x, ys, s, dick, { farbe: c, hebung: 0.05, rand: s * u > 5 ? 'papier' : null, px: 1 }); if (z.textbreite(String(n), 13, 600) < s - 0.2) z.text(String(n), x + s / 2, ys + dick / 2 + 4.5 / u, { px: 13, an: 'mitte', gewicht: 600, farbe: c === 'falschpositiv' || c === 'falschnegativ' ? 'papier' : 'tinte' }); x += s; }
+          // Maßstab von 0 bis 1, dick bis dahin, wo der Zähler aufhört
+          const xv = l + wert * br, t = j < 2 ? fest(wert, 2) : `${fest(100 * wert, 1)} %`, tb = z.textbreite(t, 17, 700) / 2; z.linie([[l, yu], [l + br, yu]], { farbe: 'blass', px: 1 }); for (const m of [0, 0.25, 0.5, 0.75, 1]) z.linie([[l + m * br, yu], [l + m * br, yu + 5 / u]], { farbe: 'blass', px: 1 });
+          if (wert > 0) z.linie([[l, yu], [xv, yu]], { farbe: 'tinte', px: 3.5 }); z.linie([[xv, ys + dick + 0.05], [xv, yu + 0.16]], { farbe: 'tinte', px: 3.5 });
+          if (h) z.text(t, l + br, ys - 6 / u, { px: 16, gewicht: 700, an: 'rechts', farbe: 'tinte' }); else z.text(t, Math.max(l + tb, Math.min(l + br - tb, xv)), yu + 0.25 + 14 / u, { px: klein ? 15 : 17, gewicht: 700, an: 'mitte', farbe: 'tinte' });
+        });
+        for (const m of [0, 0.25, 0.5, 0.75, 1]) z.text(zahl(m, 2), l + m * br, y0 + hoch - 0.3, { px: 12.5, an: m === 0 ? 'links' : m === 1 ? 'rechts' : 'mitte', farbe: 'blass' });
+        // Zeichenerklärung mit den Pixelzahlen, die auch in der Rechnung stehen
+        if (h) P.forEach(([c, n, t], i) => { const y = 2.4 + i * 2.2; z.rechteck(14.1, y - 0.6, 0.7, 0.7, { farbe: c, hebung: 0 }); z.text(t, 15.1, y, { px: 13, max: 4.3 }); z.text(`${n} px`, 15.1, y + 0.85, { px: 13, gewicht: 700 }); });
+        else z.legende(P.map(([c, n, t]) => [c, `${t} ${n}`]), f.x - 0.18, f.y + f.h + 0.36 + 15 / u);
+        // Griffe zuletzt, damit das Blatt sie bei großer Verschiebung nicht verdeckt
+        const gx = Math.min(f.x + f.b + 0.55, vx + p.rp * f.s + 1.1); k.griff('s', gx, my + Math.min(1.5, 2.4 * (vx + p.rp * f.s + 1.1 - gx)), { proEinheit: 1 / f.s }); k.griff('rp', vx, gy, { richtung: 'y', proEinheit: 1 / f.s }); if (!klein) k.griff('r', mx, my - p.r * f.s - 1.1, { richtung: 'y', proEinheit: -1 / f.s });
       },
     };
   },

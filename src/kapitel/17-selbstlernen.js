@@ -1,5 +1,5 @@
 // Lernen ohne Etikett: das Netz maske ergänzt verdeckte Kacheln, danach vergleichen wir seine Merkmale mit dem Kosinus
-import { fest, zufall, klemm } from '../rechnen.js';
+import { fest, zahl, zufall } from '../rechnen.js';
 import { kerne } from '../bild.js';
 import { entpacke, autoencoder } from '../netz.js';
 import { NETZE } from '../gewichte.js';
@@ -19,7 +19,7 @@ function grund() {
   const f = autoencoder(z.bild, w).merkmale.slice(), mitte = new Float64Array(D); f.forEach((v, i) => { mitte[i % D] += v / T; });
   for (let i = 0; i < T; i++) { let l = 0; for (let q = 0; q < D; q++) l += (f[i * D + q] -= mitte[q]) ** 2; l = Math.sqrt(l); for (let q = 0; q < D; q++) f[i * D + q] /= l; }
   const c = Array.from({ length: T }, (_, i) => Float32Array.from({ length: T }, (_, j) => { let s = 0; for (let q = 0; q < D; q++) s += f[i * D + q] * f[j * D + q]; return s; }));
-  return merk = { w, bild: z.bild, kern, sitz, folge, c, leer: kern.filter((k) => !k).length };
+  return merk = { w, bild: z.bild, maske: z.maske, kern, sitz, folge, c, leer: kern.filter((k) => !k).length };
 }
 /** Ein Teil der Kacheln verdeckt, vom Netz ergänzt, mit Fehler auf den verdeckten Kacheln. Zum Vergleich: überall das mittlere Grau der sichtbaren */
 function ergaenze(p) {
@@ -55,7 +55,7 @@ export default {
     antworten: [{ t: 'Eine Maske je Zelle, nur ohne Namen' }, { t: 'Eine Karte, wie wahrscheinlich Vordergrund ist' }, { t: 'Für jede Kachel einen Vektor, noch keine Maske', richtig: true }],
     warum: '**Für jede Kachel einen Vektor.** Selbstüberwacht heißt nicht, dass ein Modell von allein segmentiert. Es kennt weder Zellen noch Klassen. Erst ein weiterer Schritt macht aus den Vektoren eine Maske: ein kleiner Aufsatz, der mit wenigen Etiketten lernt, oder wie hier eine Referenz und eine Schwelle.',
   },
-  abb: 'Erst verdeckt, dann ergänzt. Rechts das Original: Höhe ist Ähnlichkeit zur Referenz, grün die gleiche Sorte. Als Kern zählt ab 10 % Kernfläche.',
+  abb: 'Oben füllt das Netz Löcher, unten schneidet die Schwelle aus, was der gelben Kachel ähnelt. Kern heißt: ab 10 % Kernfläche. Zeig auf eine Kachel.',
   regler: [
     { id: 'anteil', name: 'Verdeckt', min: 10, max: 90, schritt: 5, wert: 50, einheit: '%' },
     { id: 'x', name: 'Referenz, Spalte', min: 1, max: N, schritt: 1, wert: 2 },
@@ -71,17 +71,17 @@ export default {
     `${sag('Fehler = √Mittel((Netz − Bild)²)', 'Error = √mean((network − image)²)')} = ${fest(e.fehler, 3)}, ${e.n} ${sag('Kacheln', 'patches')}`,
     `${sag('Kacheln über', 'Patches above')} ${fest(p.s, 2)}: ${q.kern ? q.gleich : q.anders} ${sag('mit Kern', 'with nucleus')}, ${q.kern ? q.anders : q.gleich} ${sag('leer', 'empty')}`,
   ]; },
-  aufgabe: { text: 'Such eine andere Referenz, die auch alle acht Kerne findet und keine leere Kachel hebt.', geschafft: (p) => { const q = zaehle(p); return nummer(p) !== 9 && q.kern && q.kerne === 8 && !q.anders; }, lob: 'Ein Beispiel und eine Schwelle genügen für alle acht Kerne. Das Netz hat nie eine Maske gesehen, nur Bilder mit verdeckten Kacheln.' },
+  aufgabe: { text: 'Such eine andere Referenz, die auch alle acht Kerne findet und keine leere Kachel ausschneidet.', geschafft: (p) => { const q = zaehle(p); return nummer(p) !== 9 && q.kern && q.kerne === 8 && !q.anders; }, lob: 'Ein Beispiel und eine Schwelle genügen für alle acht Kerne. Das Netz hat nie eine Maske gesehen, nur Bilder mit verdeckten Kacheln.' },
   demo: [
     { text: 'Die Hälfte der Kacheln ist verdeckt. Das Netz sieht nur den Rest und ergänzt, was dort liegen könnte.', dauer: 6, p: { anteil: 50, x: 2, y: 2, s: 0.4 } },
     { text: 'Je mehr verdeckt ist, desto mehr muss es raten. Wo kein Nachbar etwas verrät, bleibt es beim Grau.', dauer: 7, p: { anteil: 85 } },
-    { text: 'Rechts vergleichen wir Merkmale. Steht die Referenz auf einem Kern, wachsen die meisten anderen Kerne mit.', dauer: 6, p: { anteil: 50, x: 5, y: 5 } },
-    { text: 'Auf dem Grund kehrt es sich um: Nun steigen die meisten leeren Kacheln. Erst Referenz und Schwelle machen eine Maske.', dauer: 6, p: { x: 8, y: 6 } },
+    { text: 'Nun vergleichen wir Merkmale. Liegt die gelbe Referenz auf einem Kern, sind ihr die meisten anderen Kerne ähnlich.', dauer: 6, p: { anteil: 50, x: 5, y: 5 } },
+    { text: 'Auf dem Grund kehrt es sich um: Nun sind die meisten leeren Kacheln ähnlich. Erst Referenz und Schwelle machen eine Maske.', dauer: 6, p: { x: 8, y: 6 } },
   ],
   quellen: [
     { titel: 'He et al. 2021: Masked Autoencoders Are Scalable Vision Learners', url: 'https://arxiv.org/abs/2111.06377' },
     { titel: 'DINOv3: Model Card', url: 'https://github.com/facebookresearch/dinov3/blob/main/MODEL_CARD.md' },
-    { titel: 'DINO: main_dino.py', url: 'https://github.com/facebookresearch/dino/blob/main/main_dino.py' },
+    { titel: 'DINO: main\\_dino.py', url: 'https://github.com/facebookresearch/dino/blob/main/main_dino.py' },
   ],
   en: {
     titel: 'Learning without labels',
@@ -98,43 +98,41 @@ export default {
       antworten: ['One mask per cell, just without names', 'A map of how likely each pixel is foreground', 'A vector for each patch, but no mask yet'],
       warum: '**A vector for each patch.** Self-supervised does not mean that a model segments on its own. It knows neither cells nor classes. Only a further step turns the vectors into a mask: a small head that learns from a few labels, or, as here, a reference and a threshold.',
     },
-    abb: 'First hidden, then filled in. Right: the original. Height is similarity to the reference, green the same kind. Nucleus means at least 10 % nucleus area.',
+    abb: 'Top: the network fills holes. Bottom: the threshold cuts out what is like the yellow patch. Nucleus means 10 % nucleus area or more. Point at a patch.',
     regler: { anteil: { name: 'Hidden' }, x: { name: 'Reference, column' }, y: { name: 'Reference, row' }, s: { name: 'Threshold' } },
-    aufgabe: { text: 'Find another reference that also picks up all eight nuclei and raises no empty patch.', lob: 'One example and one threshold are enough for all eight nuclei. The network has never seen a mask, only images with hidden patches.' },
+    aufgabe: { text: 'Find another reference that also finds all eight nuclei and cuts out no empty patch.', lob: 'One example and one threshold are enough for all eight nuclei. The network has never seen a mask, only images with hidden patches.' },
     demo: [
       'Half of the patches are hidden. The network sees only the rest and fills in what could be there.',
       'The more is hidden, the more it has to guess. Where no neighbour gives a hint, it settles for grey.',
-      'On the right we compare features. With the reference on a nucleus, most other nuclei rise with it.',
-      'On the background it flips: now most empty patches rise. It takes a reference and a threshold to make a mask.',
+      'Now we compare features. With the yellow reference on a nucleus, most other nuclei are similar to it.',
+      'On the background it flips: now most empty patches are similar. It takes a reference and a threshold to make a mask.',
     ],
   },
   szene(k, p) {
-    const { bild, kern } = grund(), SB = 4.9, KIPP = 0.42, ZB = 2.5, S = 8.3, Z = -1.2, P = 9 * N - 1, XR = 5.75, H0 = 0.08, HOCH = 3;
-    /** Bild aus Kacheln auf Papier; wert(i) gibt das Grau, null bleibt Papier mit Schraffur */
-    const blatt = (x, wert) => { const q = k.zeige(k.f.karte(SB, SB, (g, B, H, stil) => {
-      const e = B / P; for (let i = 0; i < 4096; i++) { const v = wert(i); if (v === null) continue; const u = i & 63, w = i >> 6, c = Math.round(255 * klemm(v, 0, 1)); g.fillStyle = `rgb(${c},${c},${c})`; g.fillRect(Math.floor((u + (u >> 3)) * e), Math.floor((w + (w >> 3)) * e), Math.ceil(e), Math.ceil(e)); }
-      g.strokeStyle = stil.blass; g.lineWidth = e * 0.35; for (let j = 0; j < T; j++) if (wert((j >> 3) * 512 + (j & 7) * 8) === null) { const a = (j & 7) * 9 * e, b = (j >> 3) * 9 * e, s = 8 * e; g.beginPath(); for (let l = 1; l < 8; l++) { g.moveTo(a + Math.max(0, l * 2 - 8) * e, b + Math.min(8, l * 2) * e); g.lineTo(a + Math.min(8, l * 2) * e, b + Math.max(0, l * 2 - 8) * e); } g.rect(a, b, s, s); g.stroke(); }
-    }, { dichte: P * 8 / SB })); q.rotation.x = -KIPP; q.position.set(x, SB / 2 * Math.cos(KIPP) + 0.05, ZB - SB / 2 * Math.sin(KIPP)); return q; }, lage = (x, v) => [x, SB / 2 * Math.cos(KIPP) * (1 + v) + 0.05, ZB - SB / 2 * Math.sin(KIPP) * (1 + v)];
-    const links = blatt(-7.4, (i) => { const e = ergaenze(p); return e.zu[kachel(i)] ? null : bild.d[i]; }), mitte = blatt(-1.95, (i) => { const e = ergaenze(p); return e.zu[kachel(i)] ? e.aus.d[i] : bild.d[i]; });
-    k.zeige(k.t.pfeil(lage(-4.9, 0), lage(-4.46, 0), { px: 2.2, spitze: 0.22 }));
-    const relief = k.zeige(k.m.saeulen(P, P, { b: S, t: S, luecke: 0, linie: 0 })); relief.position.set(XR, 0, Z);
-    const eben = k.zeige(k.t.quader(S + 0.2, 0.05, S + 0.2, { glas: true, px: 1.4 })); eben.position.set(XR, 0, Z);
-    const hoch = (j) => H0 + Math.max(0, kosinus(nummer(p), j)) * HOCH, oben = (i, h) => { const [a, , c] = relief.ort((i % N) * 9 + 3.5, Math.floor(i / N) * 9 + 3.5, 0); return [a + XR, h, c + Z]; };
-    k.schild(sag('verdeckt', 'hidden'), lage(-7.4, 1), { dx: 0, dy: -30 });
-    k.schild(sag('vom Netz ergänzt', 'filled in'), lage(-1.95, 1), { dx: -12, dy: -30 });
-    const zettel = k.schild(sag('Referenz', 'reference'), () => oben(nummer(p), H0 + HOCH), { dx: -74, dy: -10 });
-    k.griff('s', () => [XR - S / 2 - 0.15, eben.position.y, Z + S / 2 + 0.1], { richtung: [0, 1, 0], proEinheit: 1 / HOCH });
-    k.griff('x', () => { const [a, b, c] = oben(nummer(p), H0 + HOCH); return [a + (p.x > 6 ? -1.1 : 1.1), b, c]; }, { richtung: [1, 0, 0], proEinheit: P / S / 9 });
-    k.griff('y', () => { const [a, b, c] = oben(nummer(p), H0 + HOCH); return [a, b, c - 1.1]; }, { richtung: [0, 0, 1], proEinheit: P / S / 9 });
-    const E = S / P * 4.3, rahmen = k.zeige(k.f.faden(Array.from({ length: 5 }, () => [0, 0, 0]), { marke: 'frage', px: 5 })); let stand = '', n = -1;
-    rahmen.material.uniforms.uDunkel = { value: 0 }; // auch im Dunkeln orange, nicht weiß
+    const { bild, maske, kern, c } = grund(), hell = Math.max(...bild.d), setze = (x, y) => { k.setze('x', x + 1); k.setze('y', y + 1); };
+    /** Dasselbe Feld in Kacheln statt Pixeln */
+    const grob = (f) => ({ x: f.x, y: f.y, b: f.b, h: f.h, s: 8 * f.s, nx: N, ny: N });
     return {
-      neu() {
-        const e = ergaenze(p); if (e.n !== n) { n = e.n; links.neu(); mitte.neu(); }
-        const r = nummer(p), s = `${r}|${p.s}`; if (s === stand) return; stand = s; zettel.dx = p.x > 6 ? 0 : -74; zettel.dy = p.x > 6 ? 62 : -10; eben.position.y = H0 + p.s * HOCH;
-        const h = Array.from({ length: T }, (_, j) => hoch(j)), m = h.map((v, j) => (kosinus(r, j) < p.s ? 0 : kern[j] === kern[r] ? 'treffer' : 'falschpositiv'));
-        relief.setze((x, y) => { if (x % 9 === 8 || y % 9 === 8) return { weg: true }; const u = Math.floor(x / 9), v = Math.floor(y / 9), j = v * N + u; return { h: h[j], grau: bild.d[(y - v) * 64 + x - u], marke: m[j], deck: 0.72 }; });
-        const [mx, my, mz] = oben(r, H0 + HOCH + 0.04); rahmen.setze([[-1, -1], [1, -1], [1, 1], [-1, 1], [-1, -1]].map(([u, v]) => [mx + u * E, my, mz + v * E]));
+      male(z) {
+        const h = z.hoch, klein = z.u < 20 && !h, e = ergaenze(p), r = nummer(p), l = c[r], loecher = { b: N, h: N, d: Uint8Array.from(e.zu) }, stark = { px: 3 };
+        const b = z.feld(64, 64, { x: 0, y: 0, b: h ? 5.9 : 8.1 }).b, y1 = h ? 1.2 : klein ? 1.3 : 1.4, xs = h ? [0.7, 10 - b / 2, 19.3 - b] : [0.9, 15 - b / 2, 29.1 - b];
+        // Oben: verdecken und ergänzen
+        const ein = z.druck(bild, { x: xs[0], y: y1, b, titel: 'Original' }), zu = z.druck(bild, { x: xs[1], y: y1, b, titel: sag(`${zahl(p.anteil)} % verdeckt`, `${zahl(p.anteil)} % hidden`) }), aus = z.druck({ b: 64, h: 64, d: bild.d.map((v, i) => (e.zu[kachel(i)] ? e.aus.d[i] : v)) }, { x: xs[2], y: y1, b, titel: sag('Vom Netz ergänzt', 'Filled in') });
+        z.loch(grob(zu), loecher); z.marken(grob(aus), loecher, { farbe: 'transparent', hebung: 0, rand: 'papier', px: 1 });
+        for (const [u, v] of [[ein, zu], [zu, aus]]) z.pfeil([u.x + u.b + 0.35, y1 + b / 2], [v.x - 0.35, y1 + b / 2], stark);
+        // Unten: Ähnlichkeit zur Referenz, sortiert, an der Schwelle geschnitten
+        const g = h ? z.feld(64, 64, { x: 0, y: 0, b: 8.6 }).b : b, y2 = h ? y1 + b + 1.75 : Math.min((klein ? 19 : 18.6) - g, y1 + b + 2.6), xl = h ? 0.7 : 0.9, xr = (h ? 19.3 : 29.1) - g;
+        const nah = z.druck({ b: N, h: N, d: l }, { x: xl, y: y2, b: g, min: -1, titel: klein ? sag('Ähnlichkeit', 'Similarity') : sag('Ähnlichkeit zur Referenz', 'Similarity to reference') }), blatt = z.druck(maske, { x: xr, y: y2, b: g, gitter: false, ton: (v) => (v ? 0.86 : 1), titel: sag('Ausgeschnitten', 'Cut out') });
+        const wahl = { b: N, h: N, d: Uint8Array.from(l, (v, j) => (v < p.s ? 0 : kern[j] === kern[r] ? 1 : 2)) }, ton = (m) => ['blass', 'treffer', 'falschpositiv'][m]; z.marken(grob(blatt), wahl, { farbe: ton }); z.toene(blatt, (i) => (wahl.d[kachel(i)] ? ['papier', 0.6 * bild.d[i] / hell] : null));
+        const folge = Array.from(l.keys()).sort((i, j) => l[j] - l[i]), dx = h ? 0.52 : nah.x + g + 1.5, dy = h ? y2 + g + 1.6 : y2 - 0.18, d = z.diagramm({ x: dx, y: dy, b: h ? 18.96 : xr - 1.5 - dx, h: h ? 23.5 - dy : g + 0.36, titel: sag('Alle 64 Kacheln, sortiert', 'All 64 patches, sorted'), wx: [0, T], wy: [-1, 1], ny: sag('Kosinus', 'Cosine'), my: [[-1, '−1'], [0, '0'], [1, '1']] });
+        d.balken(folge.map((j) => l[j]), { ton: (i) => ton(wahl.d[folge[i]]), luecke: 0.2 }); d.waagrecht(p.s);
+        // Der Name der Schwelle steht nur, wo kein Balken über sie ragt
+        const name = sag('Schwelle', 'Threshold'), rechts = d.r - 20 / z.u, n = l.reduce((q, v) => q + (v >= p.s), 0); if (d.X(n) + 6 / z.u < rechts - z.textbreite(name, 13, 700)) z.text(name, rechts, d.Y(p.s) - 6 / z.u, { px: 13, an: 'rechts', farbe: 'tinte', gewicht: 700 });
+        const sorten = [['treffer', sag('gleiche Sorte', 'same kind')], ['falschpositiv', sag('andere Sorte', 'other kind')]], alle = [['#dadcdb', sag('Kerne', 'nuclei')], ...sorten], breit = alle.reduce((q, [, t]) => q + z.textbreite(t, 13.5) + 37 / z.u, -18 / z.u); // helles Grau wie im Blatt
+        if (h) sorten.forEach((q, i) => z.legende([q], d.l + 0.3, d.Y(0) + (i + 1) * (d.Y(-1) - d.Y(0) - 3 / z.u) / 2, { farbe: 'tinte', px: 12.5 })); else z.legende(alle, xr + g + 0.18 - breit, y2 + g + (klein ? 0.83 : 1.05));
+        if (!h) { const oben = y1 + b + 0.4, unten = y2 - 0.7 - 15 / z.u; if (unten - oben > 0.5) z.pfeil([ein.x + b / 2, oben], [ein.x + b / 2, unten], stark); z.pfeil([nah.x + g + 0.35, y2 + g / 2], [dx - 0.15, y2 + g / 2], stark); z.pfeil([xr - 1.35, y2 + g / 2], [xr - 0.35, y2 + g / 2], stark); }
+        for (const f of [grob(ein), nah, grob(blatt)]) { z.rahmen(f, r & 7, r >> 3, 1, f.s * z.u < 18 ? { dick: 2.2, aussen: 1.5 / z.u } : {}); z.zeig(f, setze); } // um kleine Kacheln schmaler, damit man den Inhalt sieht
+        k.griff('s', d.r, d.Y(p.s), { richtung: 'y', proEinheit: 2 / (d.Y(1) - d.Y(-1)) });
       },
     };
   },

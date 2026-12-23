@@ -1,8 +1,7 @@
-// Kanten: glätten, Steigung messen, Kammlinien behalten. Das Bild als Relief, aufgeschnitten in der gewählten Zeile, dahinter erste und zweite Ableitung mit derselben x-Achse
+// Kanten: glätten, Steigung messen, Kammlinien behalten. Die gelbe Zeile steht unter dem Bild als drei Kurven mit derselben x-Achse, das Ergebnis ist farbiges Papier
 import { gauss, canny, distanz, wende, male, randIndex, fest, klemm } from '../rechnen.js';
 import { kerne } from '../bild.js';
 import { sag } from '../sprache.js';
-import { zeile } from '../satz.js';
 
 const NX = 48, NY = 20, TIEF = 0.4, N = NX * NY;
 const Z = kerne({ b: NX, h: NY, saat: 2, rauschen: 0.09, struktur: 0.1, psf: 1, liste: [{ x: 9.6, y: 9.6, r: 6.7, hell: 0.8 }, { x: 25.2, y: 10, r: 5.5, hell: 0.33 }, { x: 38.6, y: 9.4, r: 6.3, hell: 0.58 }] });
@@ -10,7 +9,7 @@ const Z = kerne({ b: NX, h: NY, saat: 2, rauschen: 0.09, struktur: 0.1, psf: 1, 
 const RAND = male(NX, NY, (x, y, i) => ([[1, 0], [-1, 0], [0, 1], [0, -1]].some(([u, v]) => { const a = x + u, b = y + v; return a >= 0 && b >= 0 && a < NX && b < NY && (Z.wahr.d[b * NX + a] > 0) !== (Z.wahr.d[i] > 0); }) ? 1 : 0), Uint8Array);
 const invers = (m) => wende(m, (v) => (v ? 0 : 1), Uint8Array), ZUM_RAND = distanz(invers(RAND)), RANDPIXEL = RAND.d.reduce((s, v) => s + v, 0);
 let merk = { s: '' };
-/** Alles zu einer Einstellung: geglättetes Bild, Steigung, zweite Ableitung quer zur Kante, Kanten und die Zählung gegen den wahren Rand */
+/** Alles zu einer Einstellung: geglättetes Bild, Steigung, zweite Ableitung quer zur Kante, Kanten und die Zählung gegen den wahren Rand. papier färbt genau die gezählten Pixel */
 function rechne(p) {
   const s = `${p.sigma}|${p.t}`; if (merk.s === s) return merk;
   const c = canny(Z.bild, p.sigma, TIEF * p.t, p.t), I = gauss(Z.bild, p.sigma), an = (x, y) => I.d[randIndex(y, NY) * NX + randIndex(x, NX)];
@@ -18,7 +17,8 @@ function rechne(p) {
   /** Zweite Ableitung in Richtung des Gradienten: null auf der Kante */
   const zweite = (x, y) => { const [u, v] = g(x, y), q = u * u + v * v || 1, m = 2 * an(x, y), xy = (an(x + 1, y + 1) - an(x + 1, y - 1) - an(x - 1, y + 1) + an(x - 1, y - 1)) / 4; return (u * u * (an(x + 1, y) + an(x - 1, y) - m) + 2 * u * v * xy + v * v * (an(x, y + 1) + an(x, y - 1) - m)) / q; };
   const zurKante = distanz(invers(c.kanten)); let da = 0, falsch = 0; for (let i = 0; i < N; i++) { if (RAND.d[i] && zurKante.d[i] <= 2) da++; if (c.kanten.d[i] && ZUM_RAND.d[i] > 2) falsch++; }
-  return merk = { s, I, ...c, g, zweite, gefunden: da / RANDPIXEL, falsch };
+  const papier = { b: NX, h: NY, d: Array.from(c.kanten.d, (v, i) => (v ? (ZUM_RAND.d[i] > 2 ? 'falschpositiv' : 'treffer') : RAND.d[i] && zurKante.d[i] > 2 ? 'falschnegativ' : 0)) };
+  return merk = { s, I, ...c, g, zweite, papier, gefunden: da / RANDPIXEL, falsch };
 }
 /** Was an der gewählten Stelle los ist */
 const lies = (p) => { const r = rechne(p), x = Math.round(p.x) - 1, y = Math.round(p.y) - 1, i = y * NX + x, [gx, gy] = r.g(x, y); return { r, x, y, i, gx, gy, m: r.betrag.d[i], duenn: r.duenn.d[i] > 0, kante: !!r.kanten.d[i] }; };
@@ -46,7 +46,7 @@ export default {
     antworten: [{ t: 'Eine Linie, genau auf der Membran' }, { t: 'Nichts, denn eine Linie ist keine Kante' }, { t: 'Zwei Linien, links und rechts der Membran', richtig: true }],
     warum: '**Zwei Linien.** Auf der einen Flanke wird es heller, auf der anderen wieder dunkler. Beide sind steil, dazwischen auf der Membran selbst ist die Steigung null. Eine 3 Pixel breite Linie ergibt hier zwei Kanten im Abstand von 4 Pixeln. Wer die Membran selbst sucht, nimmt einen Filter für Linien, etwa die zweite Ableitung.',
   },
-  abb: 'Relief der Helligkeit, in Zeile *y* aufgeschnitten, vorn flach. Blau sind Cannys Kanten. Die Karte dahinter zeigt die Ableitungen entlang des Schnitts.',
+  abb: 'Unter dem Bild die gelbe Zeile als Kurven. Farbe zeigt, ob Canny den wahren Rand trifft. Zeig auf das Bild, zieh an der Schwelle *T*.',
   regler: [
     { id: 'sigma', name: 'Glättung σ', min: 0, max: 4, schritt: 0.25, wert: 1, einheit: 'px', stellen: 2 },
     { id: 't', name: 'Schwelle *T*', min: 0.02, max: 0.16, schritt: 0.005, wert: 0.08, stellen: 3 },
@@ -59,9 +59,9 @@ export default {
     { name: sag('Falsche Kanten', 'False edges'), wert: `${q.r.falsch} px` },
   ]; },
   rechnung: (p) => { const q = lies(p), z = (v) => fest(v, 3), b = (v) => (v < -0.0005 ? `(${z(v)})` : z(Math.abs(v))); return [`|*g*| = √(${b(q.gx)}² + ${b(q.gy)}²) = ${z(q.m)}`, urteil(p)]; },
-  aufgabe: { text: 'Finde mindestens 95 % des Randes aller drei Kerne, ohne eine einzige falsche Kante.', geschafft: (p) => { const r = rechne(p); return r.gefunden >= 0.95 && r.falsch === 0; }, lob: 'Geschafft. Weniger Glättung holt das Rauschen zurück, mehr Glättung macht den schwachen Kern so flach, dass er unter die Schwelle rutscht.' },
+  aufgabe: { text: 'Finde mindestens 95 % des Randes aller drei Kerne, ohne eine einzige falsche Kante.', geschafft: (p) => { const r = rechne(p); return r.gefunden >= 0.95 && r.falsch === 0; }, lob: 'Geschafft. Weniger Glättung holt das Rauschen zurück, mehr Glättung drückt den schwachen Kern unter die Schwelle.' },
   demo: [
-    { text: 'Der Pfeil zeigt bergauf. Je steiler das Relief, desto länger ist er. Auf der Kante hat die Steigung ihren Gipfel.', dauer: 6, p: { sigma: 1, t: 0.08, x: 17, y: 11 } },
+    { text: 'Der Pfeil zeigt von dunkel nach hell. Je steiler, desto länger. Auf der Kante hat die Kurve der Steigung ihren Gipfel.', dauer: 6, p: { sigma: 1, t: 0.08, x: 17, y: 11 } },
     { text: 'Ohne Glätten sieht jedes Rauschkorn wie eine Kante aus. Überall im Grund entstehen falsche Linien.', dauer: 6, p: { sigma: 0 } },
     { text: 'Zu viel Glätten verflacht auch die echten Kanten. Bei gleicher Schwelle gehen sie verloren.', dauer: 6, p: { sigma: 3 } },
     { text: 'Wer σ ändert, muss die Schwelle mitziehen. Jetzt ist auch der schwache Kern in der Mitte umrandet.', dauer: 6, p: { sigma: 1.25, t: 0.045, x: 21 } },
@@ -86,11 +86,11 @@ export default {
       antworten: ['One line, exactly on the membrane', 'Nothing, because a line is not an edge', 'Two lines, left and right of the membrane'],
       warum: '**Two lines.** On one flank it gets brighter, on the other it gets darker again. Both are steep, and in between, on the membrane itself, the slope is zero. A line 3 pixels wide gives two edges 4 pixels apart here. If you want the membrane itself, use a filter for lines, for example the second derivative.',
     },
-    abb: 'Relief of brightness, cut open at row *y*, flat in front. Canny’s edges are blue. The card behind shows the derivatives along the cut.',
+    abb: 'Below the image, the yellow row as curves. Colour shows whether Canny hits the true outline. Point at the image, drag the threshold *T*.',
     regler: { sigma: { name: 'Smoothing σ' }, t: { name: 'Threshold *T*' }, x: { name: 'Column *x*' }, y: { name: 'Row *y*' } },
-    aufgabe: { text: 'Find at least 95 % of the outline of all three nuclei without a single false edge.', lob: 'Done. Less smoothing brings back the noise, more smoothing makes the faint nucleus so flat that it slips below the threshold.' },
+    aufgabe: { text: 'Find at least 95 % of the outline of all three nuclei without a single false edge.', lob: 'Done. Less smoothing brings back the noise, more smoothing pushes the faint nucleus below the threshold.' },
     demo: [
-      'The arrow points uphill. The steeper the relief, the longer it is. The slope peaks right on the edge.',
+      'The arrow points from dark to bright. The steeper, the longer. On the edge the slope curve has its peak.',
       'Without smoothing every grain of noise looks like an edge. False lines appear all over the background.',
       'Too much smoothing also flattens the real edges. With the same threshold they are lost.',
       'If you change σ, the threshold has to follow. Now the faint nucleus in the middle has an outline too.',
@@ -98,42 +98,36 @@ export default {
     quellen: ['Canny 1986: A Computational Approach to Edge Detection', 'OpenCV: Canny Edge Detector (tutorial)', 'scikit-image: canny (source code)'],
   },
   szene(k, p) {
-    const F = 0.385, B = NX * F, T = NY * F, H = 2.7, ZV = -0.45, KH = 4.9;
-    const land = k.zeige(k.m.saeulen(NX, NY, { b: B, t: T, luecke: 0 })); land.position.z = ZV;
-    const cut = () => Math.round(p.y) - 1, hoch = (r, x, y) => (y <= cut() ? 0.05 + r.I.d[y * NX + x] * H : 0.05), ort = (x, y, h) => { const [a, , c] = land.ort(x, y, 0); return [a, h, c + ZV]; };
-    const profil = k.zeige(k.t.strich(Array.from({ length: NX }, (_, x) => [x, 0, 0]), { px: 2.8 }));
-    // Pfeil als Körper: Als Lichtfaden verschwände er im Dunkeln auf dem hellen Kern
-    const { THREE } = k.t, muster = k.f.blatt(1, 1, 1, { marke: 'frage' }), stoff = new THREE.MeshLambertMaterial({ color: muster.material.uniforms.uHell.value }), teil = (geo) => k.zeige(new THREE.Mesh(geo, stoff)); muster.geometry.dispose(); muster.material.dispose();
-    const schaft = teil(new THREE.CylinderGeometry(0.075, 0.075, 1, 12)), spitz = teil(new THREE.ConeGeometry(0.21, 0.55, 16)), punkt = teil(new THREE.SphereGeometry(0.17, 18, 12)), OBEN = new THREE.Vector3(0, 1, 0), richtung = new THREE.Vector3(), lot = k.zeige(k.f.faden([[0, 0, 0], [0, 1, 0]], { marke: 'frage', px: 2 }));
-    // Karte mit derselben x-Achse wie das Relief: oben die Steigung mit beiden Schwellen, unten die zweite Ableitung
-    const karte = k.zeige(k.f.karte(B, KH, (g, W, HH, stil) => {
-      const { r, x: x0, y } = lies(p), px = (x) => (x + 0.5) / NX * W, s = W / 25, kopf = s * 1.25, frei = HH - 2 * kopf - 10, f1 = frei * 0.56, f2 = frei * 0.44, G = 0.2, C = 0.12, y1 = kopf + f1, y2 = 2 * kopf + f1 + f2 / 2;
-      const linie = (fn, dick, farbe) => { g.strokeStyle = farbe; g.lineWidth = dick; g.beginPath(); for (let x = 0; x < NX; x++) g[x ? 'lineTo' : 'moveTo'](px(x), fn(x)); g.stroke(); };
-      const st = (x) => y1 - klemm(r.betrag.d[y * NX + x] / G, 0, 1) * (f1 - 8), kr = (x) => y2 - klemm(r.zweite(x, y) / C, -1, 1) * (f2 / 2 - 4);
-      const quer = (h, strich, farbe) => { g.strokeStyle = farbe; g.lineWidth = 3; g.setLineDash(strich); g.beginPath(); g.moveTo(4, h); g.lineTo(W - 4, h); g.stroke(); g.setLineDash([]); };
-      quer(y1, [], stil.blass); quer(y1 - p.t / G * (f1 - 8), [18, 12], stil.tusche); quer(y1 - TIEF * p.t / G * (f1 - 8), [5, 11], stil.tusche); quer(y2, [], stil.blass);
-      g.strokeStyle = stil.marke('frage'); g.lineWidth = 6; g.beginPath(); g.moveTo(px(x0), kopf); g.lineTo(px(x0), HH - 4); g.stroke();
-      for (let x = 0; x < NX; x++) if (r.kanten.d[y * NX + x]) { g.strokeStyle = stil.marke(2); g.lineWidth = 4; g.beginPath(); g.moveTo(px(x), st(x)); g.lineTo(px(x), y2); g.stroke(); }
-      linie(st, 6, stil.tusche); linie(kr, 6, stil.tusche);
-      g.fillStyle = stil.marke(2); for (let x = 0; x < NX; x++) if (r.kanten.d[y * NX + x]) for (const h of [st(x), y2]) { g.beginPath(); g.arc(px(x), h, 11, 0, 7); g.fill(); }
-      g.fillStyle = stil.papier; g.fillRect(s * 0.3, kopf + f1 + 6, W - s * 0.6, s * 1.24); g.fillStyle = stil.tusche; zeile(g, sag('Steigung |*g*| mit beiden Schwellen', 'Slope |*g*| with both thresholds'), s * 0.4, s, s); zeile(g, sag('Zweite Ableitung: null auf der Kante', 'Second derivative: zero on the edge'), s * 0.4, kopf + f1 + s * 1.02, s);
-    }));
-    karte.rotation.x = -0.35; karte.position.set(0, 1.1 + KH / 2 * Math.cos(0.35), -5.15);
-    k.schild(sag('Gradient', 'Gradient'), () => spitze, { dx: 62, dy: 6 });
-    const schwach = k.schild(sag('schwacher Kern', 'faint nucleus'), () => ort(25.2, NY - 3, 0.05), { dx: 0, dy: 0, linie: false, handy: false });
-    k.griff('x', () => ort(lies(p).x, Math.min(cut() + 3.4, NY), 0.25), { richtung: [1, 0, 0], proEinheit: 1 / F });
-    k.griff('y', () => ort(-1.2, cut() + 0.5, 0.25), { richtung: [0, 0, 1], proEinheit: 1 / F });
-    let spitze = [0, 0, 0];
+    const G = 0.24, C = 0.12, L = 0.18, setze = (x, y) => { k.setze('x', x + 1); k.setze('y', y + 1); };
     return {
-      neu() {
-        const q = lies(p), { r } = q, c = cut(), kante = (i) => r.kanten.d[i];
-        land.setze((x, y, i) => ({ h: hoch(r, x, y) + (kante(i) && y <= c ? 0.1 : 0), grau: klemm(0.06 + r.I.d[i] * 1.1, 0, 1), marke: kante(i) ? 2 : 0, deck: 1 }));
-        profil.setze(Array.from({ length: NX }, (_, x) => { const [a, h, z] = ort(x, c, hoch(r, x, c)); return [a, h + 0.03, z + F / 2 + 0.02]; }));
-        // Bergauf entlang der Fläche, Länge im Raum proportional zur Steigung
-        const a = ort(q.x, q.y, hoch(r, q.x, q.y) + 0.14), l = 15 * q.m, w = Math.min(0.55, l * 0.6); richtung.set(q.gx, q.m * q.m * H / F, q.gy).normalize(); const an = (t) => a.map((v, i) => v + richtung.getComponent(i) * t);
-        punkt.position.set(...a); schaft.visible = spitz.visible = l > 0.05; schaft.scale.set(1, Math.max(l - w, 0.01), 1); schaft.position.set(...an((l - w) / 2)); spitz.scale.setScalar(w / 0.55); spitz.position.set(...an(l - w / 2)); for (const m of [schaft, spitz]) m.quaternion.setFromUnitVectors(OBEN, richtung);
-        spitze = an(l * 0.62); lot.setze([a, [a[0], 0.06, a[2] + F]]);
-        schwach.sichtbar = c < 14; karte.neu();
+      male(z) {
+        const { r, x, y, gx, gy, m } = lies(p), h = z.hoch, u = z.u, eng = !h && u < 20, b = h ? 15.2 : 13.5, x0 = h ? 0.4 : 0.6, x1 = h ? x0 : 16;
+        const ein = z.druck(Z.bild, { x: x0, y: h ? 1.25 : 1.5, b, titel: sag('Bild', 'Image'), gitter: false }), ende = ein.x + ein.b, X = (i) => ein.x + (i + 0.5) * ein.s, reihe = (fn) => Array.from({ length: NX }, (_, i) => fn(y * NX + i, i));
+        // Drei Streifen unter dem Bild: Jede Spalte des Bildes steht genau über ihren Werten
+        const hs = h ? 2.45 : eng ? 2.6 : 2.9, ab = h ? 0.28 : eng ? 1.48 : 1.12, y0 = ein.y + ein.h + (h ? 0.5 : eng ? 1.5 : 1.35);
+        const streif = (n, lang, kurz, von, bis, werte, tief = 1) => {
+          const oben = y0 + n * (hs + ab), Y = (v) => oben + hs - 0.2 - (hs - 0.4) * (klemm(v, von, bis) - von) / (bis - von); z.rechteck(ein.x - L, oben, ein.b + 2 * L, hs);
+          if (h) kurz.forEach((t, i) => z.text(t, ende + 0.5, oben + tief + i * 0.85, { px: 13, gewicht: 700 })); else z.text(lang, ein.x - L, oben - 7 / u, { gewicht: 700, max: ein.b + 2 * L });
+          z.linie([[ein.x, Y(0)], [ende, Y(0)]], { farbe: 'linie', px: 1.5 }); z.linie([[X(x), oben], [X(x), oben + hs]], { farbe: 'frage', px: 3, saum: true }); return { oben, Y, punkte: werte.map((v, i) => [X(i), Y(v)]) };
+        };
+        const streifen = [
+          streif(0, sag('Helligkeit nach dem Glätten', 'Brightness after smoothing'), [sag('Helligkeit', 'Brightness')], 0, 1, reihe((i) => r.I.d[i])),
+          streif(1, eng ? sag(`Steigung mit *T* und ${fest(TIEF, 1)} *T*`, `Slope with *T* and ${fest(TIEF, 1)} *T*`) : sag(`Steigung |*g*| mit den Schwellen *T* und ${fest(TIEF, 1)} *T*`, `Slope |*g*| with thresholds *T* and ${fest(TIEF, 1)} *T*`), [sag('Steigung', 'Slope')], 0, G, reihe((i) => r.betrag.d[i]), p.t > 0.105 ? hs + 0.1 : 0.45),
+          streif(2, p.sigma < 0.75 ? (eng ? sag('2. Ableitung: fast nur Rauschen', '2nd derivative: mostly noise') : sag('Zweite Ableitung: fast nur Rauschen', 'Second derivative: almost only noise')) : eng ? sag('2. Ableitung: Kante bei null', '2nd derivative: zero at edges') : sag('Zweite Ableitung: an der Kante durch null', 'Second derivative: crosses zero at the edge'), sag(['zweite', 'Ableitung'], ['second', 'derivative']), -C, C, reihe((_, i) => r.zweite(i, y)))];
+        const yT = streifen[1].Y(p.t), yt = streifen[1].Y(TIEF * p.t), xT = h ? ende + 3.15 : ende + 0.75; z.linie([[ein.x, yT], [ende, yT]], { farbe: 'tinte', px: 2, strich: true }); z.linie([[ein.x, yt], [ende, yt]], { farbe: 'tinte', px: 1.4, strich: true }); z.linie([[ende + L, yT], [xT, yT]], { px: 2, strich: true });
+        for (const q of streifen) { z.linie(q.punkte, { px: 2.4, farbe: 'tinte' }); reihe((i, a) => { if (r.kanten.d[i]) z.kreis(...q.punkte[a], 5 / u, { farbe: r.papier.d[i], rand: 'papier', px: 1.5 }); }); }
+        k.griff('t', xT, yT, { richtung: 'y', proEinheit: -G / (hs - 0.4) }); z.zeigFrei(ein.x, y0, ein.b, 3 * hs + 2 * ab, (a) => k.setze('x', Math.floor((a - ein.x) / ein.s) + 1));
+        // Vom Bild zur Entscheidung: Steigung überall, davon bleibt der Kamm
+        const steil = h ? null : z.druck(r.betrag, { x: x1, y: 1.5, b, max: G, titel: sag('Steigung |*g*|: hell ist steil', 'Slope |*g*|: bright is steep'), gitter: false }), unten = y0 + 3 * hs + 2 * ab;
+        const aus = z.druck(Z.wahr, { x: x1, y: h ? unten + 1.25 : unten - 7.5, b, ton: (v) => (v ? 0.86 : 1), gitter: false, titel: sag('Kanten, grau die wahren Kerne', 'Edges, true nuclei in grey') }); z.marken(aus, r.papier, { hebung: 0.03 });
+        const zeichen = [['treffer', sag('richtig', 'correct')], ['falschpositiv', sag('falsch', 'false')], ['falschnegativ', sag('fehlt', 'missing')]];
+        if (h) zeichen.forEach((q, i) => z.legende([q], ende + 0.5, aus.y + 1 + i * 1.1, { px: 13 })); else {
+          z.legende(zeichen, aus.x - L, aus.y + aus.h + L + 19 / u); const ya = steil.y + steil.h + 0.6; z.pfeil([aus.x + 0.6, ya], [aus.x + 0.6, aus.y - 0.33 - 22 / u], { px: 3 });
+          [eng ? sag(`Nur der Kamm, ab *T* = ${fest(p.t, 3)}`, `Ridge only, from *T* = ${fest(p.t, 3)}`) : sag(`Nur der Kamm zählt, ab *T* = ${fest(p.t, 3)}`, `Only the ridge counts, from *T* = ${fest(p.t, 3)}`), sag(`oder ab ${fest(TIEF * p.t, 3)} mit Anschluss`, `or from ${fest(TIEF * p.t, 3)} if linked`)].forEach((t, i) => z.text(t, aus.x + 1.5, ya + (13 + i * 20) / u, { max: aus.b - 1.5 }));
+        }
+        // Die gewählte Zeile: im Bild als gelber Streifen, in den anderen beiden nur das gewählte Pixel
+        for (const f of [ein, steil, aus]) if (f) { z.zeig(f, setze); if (f === ein) z.rahmen(f, (NX - 1) / 2, y, NX, { m: 1, dick: 1.6, aussen: 0.11 }); else z.rahmen(f, x, y, 1, { dick: 2.5, aussen: 0.1 }); }
+        const a = ein.mitte(x, y), l = 20 * m; if (l > 0.35) z.pfeil(a, [a[0] + gx / m * l, a[1] + gy / m * l], { farbe: 'frage', px: 4, saum: true }); z.kreis(...a, 4 / u, { farbe: 'frage', rand: 'tinte' });
       },
     };
   },

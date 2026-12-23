@@ -1,5 +1,5 @@
 // Aufmerksamkeit: 64 Kacheln, jede verteilt ihren Blick auf alle. Die Gewichte kommen aus dem gelernten Netz maske, nichts ist verdeckt
-import { fest } from '../rechnen.js';
+import { fest, klemm } from '../rechnen.js';
 import { kerne } from '../bild.js';
 import { entpacke, autoencoder } from '../netz.js';
 import { NETZE } from '../gewichte.js';
@@ -23,7 +23,7 @@ const zeile = (p, i = nummer(p)) => tabelle(p).subarray(i * T, (i + 1) * T);
 /** Anteil des Blicks auf Kernfläche (jede Kachel zählt so weit, wie Kerne sie füllen) und auf die 3 x 3 Kacheln rings um die gewählte, sie selbst eingeschlossen */
 const aufKerne = (p) => { const { anteil } = rechne(); return zeile(p).reduce((s, v, j) => s + v * anteil[j], 0); };
 const nah = (p) => { const i = nummer(p); return zeile(p).reduce((s, v, j) => s + (Math.abs((j & 7) - (i & 7)) < 2 && Math.abs((j >> 3) - (i >> 3)) < 2 ? v : 0), 0); };
-/** Größtes Gewicht im ganzen Kopf: Maßstab für Grau, Höhe und Dicke */
+/** Größtes Gewicht im ganzen Kopf: Maßstab für Grau und Dicke */
 const GROSS = {}, groesster = (p) => (GROSS[p.block + p.kopf] ??= Math.max(...tabelle(p)));
 const spitze = (p) => Math.max(...zeile(p));
 
@@ -43,7 +43,7 @@ export default {
     antworten: [{ t: 'Auf das 16-Fache', richtig: true }, { t: 'Auf das 4-Fache, es gibt ja 4-mal so viele Kacheln' }, { t: 'Auf das 2-Fache, die Kante ist ja halb so lang' }],
     warum: '**Auf das 16-Fache.** Halbe Kante heißt viermal so viele Kacheln. In der Tabelle trifft aber jede auf jede, also wachsen Zeilen *und* Spalten auf das Vierfache: 4 · 4 = 16. Ein Bild mit 1024 × 1024 Pixeln hat bei Kacheln von 16 Pixeln 4096 Token und 16,8 Millionen Gewichte je Kopf. Darum rechnet man oft in Fenstern oder zerlegt das Bild vorher in Stücke.',
   },
-  abb: 'Links Bögen ab Gewicht 1/64, rechts die Tabelle des Kopfes, je Kachel eine Zeile. Dicke, Höhe und Grau zeigen das Gewicht, Maßstab je Kopf.',
+  abb: 'Je dicker oder heller, desto mehr Gewicht, Maßstab je Kopf, Linien ab 1/64. Die Tabelle hat je Kachel eine Zeile. Zeig auf eine andere Kachel.',
   regler: [
     { id: 'x', name: 'Kachel, Spalte', min: 1, max: N, schritt: 1, wert: 5 },
     { id: 'y', name: 'Kachel, Zeile', min: 1, max: N, schritt: 1, wert: 5 },
@@ -64,12 +64,12 @@ export default {
     { text: 'Letzter Block: Von diesem Kern geht der Blick durch das ganze Bild und landet vor allem auf anderen Kernen.', dauer: 6, p: { x: 5, y: 5, block: '3', kopf: '2' } },
     { text: 'Erster Block, zweiter Kopf: Er liest die Nachbarn rechts. In der Tabelle wird daraus eine Linie an der Diagonale.', dauer: 7, p: { x: 4, y: 3, block: '1', kopf: '2' } },
     { text: 'Der dritte Kopf liest nach unten, der vierte nach oben. Zusammen lesen sie rundum, fast wie ein Kernel.', dauer: 6, p: { kopf: '3' } },
-    { text: 'Die farbige Zeile rechts ist der Blick der gewählten Kachel. Ihre Säulen sind genauso hoch wie die Bögen.', dauer: 6, p: { x: 7, y: 7, block: '3', kopf: '2' } },
+    { text: 'Die gelbe Zeile der Tabelle ist der Blick der gelben Kachel. In acht Stücke geschnitten und gestapelt wird sie zur Karte.', dauer: 6, p: { x: 7, y: 7, block: '3', kopf: '2' } },
   ],
   quellen: [
     { titel: 'Vaswani et al. 2017: Attention Is All You Need', url: 'https://arxiv.org/abs/1706.03762' },
     { titel: 'Dosovitskiy et al. 2021: An Image is Worth 16x16 Words', url: 'https://arxiv.org/abs/2010.11929' },
-    { titel: 'Segment Anything: build_sam.py', url: 'https://github.com/facebookresearch/segment-anything/blob/main/segment_anything/build_sam.py' },
+    { titel: 'Segment Anything: build\\_sam.py', url: 'https://github.com/facebookresearch/segment-anything/blob/main/segment_anything/build_sam.py' },
   ],
   en: {
     titel: 'Attention',
@@ -86,56 +86,41 @@ export default {
       antworten: ['To 16 times the size', 'To 4 times the size, as there are 4 times as many patches', 'To twice the size, as the side is half as long'],
       warum: '**To 16 times the size.** Half the side means four times as many patches. But the table pairs every patch with every other, so rows *and* columns grow fourfold: 4 · 4 = 16. An image of 1024 × 1024 pixels with patches of 16 pixels has 4096 tokens and 16.8 million weights per head. That is why models often work in windows, or the image is cut into tiles first.',
     },
-    abb: 'Left: arcs from weight 1/64 upwards. Right: the table of this head, one row per patch. Thickness, height and grey show the weight, scaled per head.',
+    abb: 'The thicker or brighter, the more weight, scaled per head, lines from 1/64 up. The table has one row per patch. Point at another patch.',
     regler: { x: { name: 'Patch, column' }, y: { name: 'Patch, row' }, block: { name: 'Block' }, kopf: { name: 'Head' } },
     aufgabe: { text: 'Find a patch and a head where over 40 % of the attention falls on a single patch.', lob: 'Found it. Here only early heads focus this sharply, mostly on the patch itself or a neighbour. Nobody told them to, the network learned it.' },
     demo: [
       'Last block: from this nucleus the attention spans the whole image and lands mainly on other nuclei.',
       'First block, second head: it reads the neighbours on the right. In the table this shows up as a line along the diagonal.',
       'The third head reads downwards, the fourth upwards. Together they read all around, much like a kernel.',
-      'The coloured row on the right is the attention of the chosen patch. Its bars are exactly as tall as the arcs.',
+      'The yellow row of the table is the attention of the yellow patch. Cut into eight pieces and stacked, it becomes a map.',
     ],
   },
   szene(k, p) {
-    const { bild } = rechne(), S = 9.3, X = -5.1, XT = 5.1, Z = -1.2, P = 9 * N - 1, H0 = 0.07, MASS = 3.3, hoch = (w) => 0.12 + w / groesster(p) * MASS;
-    // Bild aus Kacheln: jede neunte Spalte und Zeile bleibt leer
-    const brett = k.zeige(k.m.saeulen(P, P, { b: S, t: S, luecke: 0, linie: 0 })); brett.position.set(X, 0, Z);
-    brett.setze((x, y) => (x % 9 === 8 || y % 9 === 8 ? { weg: true } : { h: H0, grau: bild.d[(y - Math.floor(y / 9)) * 64 + x - Math.floor(x / 9)] }));
-    const mitte = (i, h = H0) => { const [a, , c] = brett.ort((i % N) * 9 + 3.5, Math.floor(i / N) * 9 + 3.5, 0); return [a + X, h, c + Z]; };
-    // Tabelle liegt flach; nur die Zeile der gewählten Kachel steht auf, so hoch wie die Bögen
-    const tafel = k.zeige(k.m.tafel(S, S, { nx: T, ny: T, px: 1.4 })), reihe = k.zeige(k.m.saeulen(T, 1, { b: S, t: S / T * 1.6, luecke: 0 })); tafel.rotation.x = -Math.PI / 2; tafel.position.set(XT, 0.02, Z); reihe.position.x = XT;
-    const E = S / P * 4.4, rahmen = k.zeige(k.f.faden(Array.from({ length: 5 }, () => [0, 0, 0]), { marke: 'frage', px: 5 }));
-    // Bögen in acht Stärken, jede Stärke ein Objekt; Dicke und Höhe wachsen gerade mit dem Gewicht. Was unter dem gleichmäßigen Blick 1/64 liegt, bleibt weg
-    const PUNKTE = 17, STUFEN = [0.5, 1.2, 2.2, 3.4, 5, 7, 9.5, 13], leer = Array.from({ length: T }, () => Array.from({ length: PUNKTE }, () => [0, -50, 0]));
-    const boegen = STUFEN.map((px, s) => k.zeige(k.f.faeden(leer, { marke: 'frage', px, alpha: s < 1 ? 0.6 : 0.92, fluss: s < 2 ? 0 : 1.6, abstand: 1.8 })));
-    for (const q of [...boegen, rahmen]) q.material.uniforms.uDunkel = { value: 0 }; // auch im Dunkeln deckend orange wie die Säulen rechts, nicht weiß
-    const reiheZ = () => Z + ((nummer(p) + 0.5) / T - 0.5) * S;
-    k.schild(sag('Bild, 64 Kacheln', 'image, 64 patches'), [X - S / 2 + 1.6, H0, Z - S / 2], { dx: 0, dy: -34 });
-    k.schild(sag('Tabelle 64 × 64', 'table 64 × 64'), [XT + S / 2 - 1.6, 0.1, Z - S / 2], { dx: 0, dy: -34 });
-    const zettel = k.schild(sag('Blick der Kachel', 'chosen patch'), () => [XT - S / 2 + 2, 0.2, reiheZ()], { dx: 10, dy: 52 });
-    k.griff('x', () => { const [a, b, c] = mitte(nummer(p)); return [a + 1.15, b, c]; }, { richtung: [1, 0, 0], proEinheit: P / S / 9 });
-    k.griff('y', () => { const [a, b, c] = mitte(nummer(p)); return [a, b, c + (p.y > 7 ? -1.15 : 1.15)]; }, { richtung: [0, 0, 1], proEinheit: P / S / 9 });
-    let wuchs = 1, stand = '';
-    /** Bögen vom Ziel zur gewählten Kachel, denn dorthin fließt der Inhalt. Das eigene Gewicht ist eine Schleife. f: wie weit sie schon gewachsen sind */
-    const spanne = (f) => {
-      const i = nummer(p), z = zeile(p), a = mitte(i, H0 + 0.05), fach = STUFEN.map(() => []);
-      for (let j = 0; j < T; j++) {
-        if (z[j] < 1 / T) continue;
-        const dicke = z[j] / groesster(p) * 14; let s = 0; while (s < STUFEN.length - 1 && dicke > (STUFEN[s] + STUFEN[s + 1]) / 2) s++;
-        const e = mitte(j, H0 + 0.05), h = hoch(z[j]), weit = j === i ? 0.42 : 0;
-        fach[s].push(Array.from({ length: PUNKTE }, (_, q) => { const t = (1 - q / (PUNKTE - 1)) * f; return [a[0] + (e[0] - a[0]) * t + weit * Math.sin(2 * Math.PI * t), a[1] + h * 4 * t * (1 - t), a[2] + (e[2] - a[2]) * t]; }));
-      }
-      boegen.forEach((b, s) => { b.visible = fach[s].length > 0; if (fach[s].length) b.setze(fach[s]); });
-    };
+    const { bild } = rechne(), waehle = (x, y) => { k.setze('x', x + 1); k.setze('y', y + 1); };
     return {
-      neu() {
-        const i = nummer(p), s = `${i}|${p.block}|${p.kopf}`; if (s === stand) return; stand = s; zettel.dy = i < 44 ? 52 : -84;
-        const a = tabelle(p), z = zeile(p), gr = groesster(p), [mx, , mz] = mitte(i), h = H0 + 0.04;
-        rahmen.setze([[-1, -1], [1, -1], [1, 1], [-1, 1], [-1, -1]].map(([u, v]) => [mx + u * E, h, mz + v * E]));
-        tafel.grau({ d: a.map((w) => 1 - w / gr) }); reihe.position.z = reiheZ(); reihe.setze((x) => ({ h: hoch(z[x]), marke: 'frage', deck: 0.95 }));
-        wuchs = 0; spanne(1);
+      male(z) {
+        const h = z.hoch, i = nummer(p), w = zeile(p), gr = groesster(p);
+        const breit = (n, b) => z.feld(n, n, { x: 0, y: 0, b }).b; // Seite, die mit ganzen Bildschirmpunkten je Pixel aufgeht
+        const f = z.druck(bild, { x: h ? 4 : 0.8, y: h ? 1.2 : 1.4, b: breit(64, h ? 12 : 17.3), gitter: false, titel: sag('Wohin die gelbe Kachel schaut', 'Where the yellow patch looks') });
+        for (let n = 1; n < N; n++) { const l = n * 8 * f.s; z.linie([[f.x + l, f.y], [f.x + l, f.y + f.h]], { px: 1, deck: 0.75 }); z.linie([[f.x, f.y + l], [f.x + f.b, f.y + l]], { px: 1, deck: 0.75 }); }
+        // Tabelle, darunter in gleicher Breite die gelbe Zeile, größer. In acht Stücke geschnitten und gestapelt ist sie der Blick
+        const eng = !h && z.u < 20, a = z.druck({ b: T, h: T, d: tabelle(p) }, { x: h ? 1.1 : 21.5, y: h ? 14.7 : 1.4, b: breit(T, h ? 6.9 : 8.1), max: gr, gitter: false, titel: sag('Tabelle 64 × 64', 'Table 64 × 64') }), ys = a.y + a.h + (eng ? 0.5 : 0.7), hs = eng ? 0.65 : 0.85, ragt = eng ? 0.18 : 0.3;
+        z.rechteck(a.x - 0.18, ys - 0.18, a.b + 0.36, hs + 0.36); w.forEach((q, j) => { const g = Math.round(22 + 230 * q / gr); z.rechteck(a.x + j * a.s, ys, a.s, hs, { farbe: `rgb(${g - 2},${g},${g - 1})`, hebung: 0 }); });
+        for (let n = 1; n < N; n++) { const x = a.x + n * 8 * a.s; z.linie([[x, ys - ragt], [x, ys + hs + ragt]], { px: 1.5, strich: true }); }
+        const blick = { b: N, h: N, d: w }, yv = ys + hs + 1.5, bv = h ? 8.6 : Math.min(a.b, 19.55 - yv), v = z.druck(blick, { x: h ? 10.8 : a.x, y: h ? 14.7 : yv, b: bv, max: gr, titel: eng ? sag('Blick in %', 'Attention in %') : sag('Gestapelt: Blick in %', 'Stacked: attention in %') });
+        z.rahmen(v, i & 7, i >> 3, 1, eng ? { dick: 2, aussen: 0.1 } : {}); const gp = klemm(v.s * z.u * 0.5, 12, 14);
+        w.forEach((q, j) => { if (q >= 1 / T) { const [x, y] = v.mitte(j & 7, j >> 3); z.text(fest(100 * q, 0), x, y + gp * 0.35 / z.u, { px: gp, an: 'mitte', gewicht: 600, farbe: q / gr < 0.5 ? 'papier' : 'tinte' }); } });
+        // Eine Linie je Gewicht ab 1/64, vom Rand der gelben Kachel zur Mitte der anderen. Das eigene Gewicht ist ein Ring
+        const ort = (j) => f.mitte((j & 7) * 8 + 3.5, (j >> 3) * 8 + 3.5), [mx, my] = ort(i), s = 8 * f.s, dick = (j) => 1.2 + 0.44 * z.u * w[j] / gr, ziele = Array.from(w.keys()).filter((j) => w[j] >= 1 / T && j !== i).sort((j, q) => w[j] - w[q]);
+        for (const j of ziele) { const [x, y] = ort(j), t = 0.5 * s / Math.max(Math.abs(x - mx), Math.abs(y - my)); z.linie([[mx + (x - mx) * t, my + (y - my) * t], [x, y]], { farbe: 'frage', px: dick(j), saum: true }); }
+        for (const j of ziele) z.kreis(...ort(j), (dick(j) / 2 + 2.5) / z.u, { farbe: 'frage', rand: 'tinte', px: 1.2 });
+        if (w[i] >= 1 / T) for (const [rand, mehr] of [['tinte', 2.5], ['frage', 0]]) z.kreis(mx, my, 0.22 * s, { farbe: null, rand, px: dick(i) + mehr });
+        z.rahmen(f, (i & 7) * 8 + 3.5, (i >> 3) * 8 + 3.5, 8); z.rahmen(a, 31.5, i, T, { m: 1, dick: 2, aussen: 0.08 }); z.rahmen({ x: a.x, y: ys, s: 1 }, (a.b - 1) / 2, (hs - 1) / 2, a.b, { m: hs, dick: 2.5, aussen: 0.08 });
+        const l = a.x - 0.75, yz = a.y + (i + 0.5) * a.s; z.linie([[a.x - 0.2, yz], [l, yz], [l, ys + hs / 2], [a.x - 0.3, ys + hs / 2]], { farbe: 'frage', px: 2.5, saum: true, pfeil: true });
+        if (!h) z.text(`${sag('Zeile', 'Row')} ${i + 1}`, l - 0.4, ys + 0.65, { an: 'rechts', gewicht: 700, max: l - f.x - f.b - 0.9 });
+        z.zeig(f, (x, y) => waehle(x >> 3, y >> 3)); z.zeig(v, waehle); z.zeig(a, (_, y) => waehle(y & 7, y >> 3));
       },
-      bild(t, dt) { if (dt && wuchs < 1) { wuchs = Math.min(1, wuchs + dt * 1.8); spanne(1 - (1 - wuchs) ** 2); } },
     };
   },
 };

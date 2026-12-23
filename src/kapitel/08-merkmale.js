@@ -1,9 +1,9 @@
-// Merkmale: gemalte Pixel werden Punkte in einem Raum aus drei Filterantworten, ein kleiner Random Forest zerschneidet ihn in Quader. Alles wird live gelernt
+// Merkmale: gemalte Pixel werden Punkte in einem Raum aus drei Filterantworten, ein kleiner Random Forest zerschneidet ihn in Quader. Zwei Schnitte durch diesen Raum zeigen, warum ein Pixel seine Farbe bekommt. Alles wird live gelernt
 import { zufall, normal, gauss, sobel, wende, male, klemm, spanne, vergleich, fest } from '../rechnen.js';
 import { kerne } from '../bild.js';
 import { sag } from '../sprache.js';
 
-const NX = 64, NY = 32, N = NX * NY, ZEILE = 12;
+const NX = 64, NY = 32, N = NX * NY;
 const ZELLEN = [{ x: 13, y: 12, r: 8.6, ex: 1.25, w: 0.3 }, { x: 37, y: 19, r: 8.6, ex: 1.2, w: 1.4 }, { x: 55.5, y: 9, r: 6.4, ex: 1.1, w: 2 }];
 const NUKLEUS = [[13.5, 12.5, 3.6], [36.5, 19, 3.8], [55.5, 9, 2.8]], TROPFEN = [[25.5, 5, 2.8, 0.4], [54, 25.5, 3.3, 0.42], [14, 27.5, 2.2, 0.4]];
 const WAHR = kerne({ b: NX, h: NY, saat: 3, rauschen: 0, liste: ZELLEN }).maske;
@@ -19,6 +19,17 @@ const GEMALT = (() => {
   for (const [k, a, b, c, d] of striche) { const n = Math.max(Math.abs(c - a), Math.abs(d - b)), steil = Math.abs(d - b) > Math.abs(c - a); for (let i = 0; i <= n; i++) for (const w of [0, 1]) { const q = (Math.round(b + (d - b) * i / n) + (steil ? 0 : w)) * NX + Math.round(a + (c - a) * i / n) + (steil ? w : 0); if (!da.has(q) && (WAHR.d[q] ? 1 : 2) === k) { da.add(q); l.push([q, k]); } } }
   return l;
 })();
+// Beispiele in der Reihenfolge, in der sie zählen: Die ersten n gelten. Eigene Striche des Lesers liegen ab Platz erstes, der Regler nimmt sie also zuerst wieder weg
+const MAX = GEMALT.length, EIGENE = 140; let folge = [...GEMALT], erstes = Infinity, stand = 0;
+/** Malt ein Pixel mit seiner wahren Klasse als Beispiel Nummer n. Ist der Regler voll, weicht ein altes. Gibt false zurück, wenn es schon gemalt ist */
+function beispiel(q, n) {
+  const da = folge.findIndex((e) => e[0] === q); if (da >= 0 && da < n) return false; if (da >= 0) folge.splice(da, 1); erstes = Math.min(erstes, n);
+  if (n >= MAX) { if (MAX - erstes < EIGENE) erstes--; folge.splice(erstes, 1); n--; } folge.splice(n, 0, [q, WAHR.d[q] ? 1 : 2]); stand++; return true;
+}
+/** Läuft die Vorführung? Dann zählen nur die vorgegebenen Striche, sonst passt ihr Text nicht zum Bild. Eigene Striche bleiben liegen und gelten danach wieder */
+const vorfuehrung = () => globalThis.document?.getElementById('bDemo')?.getAttribute('aria-pressed') === 'true';
+/** Sind alle eigenen Striche zurückgenommen, gilt wieder die vorgegebene Reihenfolge */
+const vergiss = (n) => { if (n <= erstes && erstes < Infinity) { folge = [...GEMALT]; erstes = Infinity; stand++; } };
 /** Was die beste einzelne Schwelle schafft, erst beim ersten Gebrauch gerechnet */
 let besteSchwelle = 0; const nurSchwelle = () => (besteSchwelle ||= (() => { let best = 0; for (let t = 0.02; t < 1; t += 0.02) for (const v of [1, -1]) best = Math.max(best, vergleich(wende(BILD, (w) => (v * (w - t) > 0 ? 1 : 0)), WAHR).iou); return best; })());
 
@@ -48,8 +59,8 @@ function baum(F, proben, saat) {
 }
 let merk = { s: '' };
 function rechne(p) {
-  const s = `${p.b}|${p.n}|${p.sigma}`; if (merk.s === s) return merk;
-  const F = merkmale(p.sigma), proben = GEMALT.slice(0, p.n), [h, e, t] = F.map((f) => f.d), stimmen = new Uint8Array(N), raum = new Uint8Array(G * G * G), baeume = [];
+  const demo = vorfuehrung(), s = `${p.b}|${p.n}|${p.sigma}|${demo ? 'demo' : stand}`; if (merk.s === s) return merk;
+  const F = merkmale(p.sigma), proben = (demo ? GEMALT : folge).slice(0, p.n), [h, e, t] = F.map((f) => f.d), stimmen = new Uint8Array(N), raum = new Uint8Array(G * G * G), baeume = [];
   const fuelle = (q, u, o) => { if (q.kl === undefined) { const o2 = [...o], u2 = [...u]; o2[q.m] = Math.min(o[q.m], q.t); u2[q.m] = Math.max(u[q.m], q.t); fuelle(q.l, u, o2); fuelle(q.r, u2, o); } else if (q.kl === 1) for (let z = u[1]; z < o[1]; z++) for (let y = u[2]; y < o[2]; y++) for (let x = u[0]; x < o[0]; x++) raum[(z * G + y) * G + x]++; };
   for (let b = 0; b < p.b; b++) { const q = baum(F, proben, b + 1); baeume.push(q); fuelle(q, [0, 0, 0], [G, G, G]); }
   for (let i = 0; i < N; i++) stimmen[i] = raum[(e[i] * G + t[i]) * G + h[i]];
@@ -57,7 +68,7 @@ function rechne(p) {
 }
 /** Weg des ersten Baums für ein Pixel, in Worten */
 const regel = (r, i) => { let q = r.baeume[0]; const l = []; while (q.kl === undefined) { const f = r.F[q.m], links = f.d[i] < q.t; l.push(`${sag(...NAMEN[q.m])} ${links ? '<' : '≥'} ${fest(f.min + q.t / G * (f.max - f.min), 2)}`); q = links ? q.l : q.r; } return [l.slice(0, 2).join(', ') + (l.length > 2 ? ', …' : ''), q.kl === 1 ? sag('Zelle', 'cell') : sag('Grund', 'background')]; };
-const probe = (p) => ZEILE * NX + Math.round(p.x) - 1;
+const probe = (p) => Math.round(p.x);
 
 export default {
   id: 'merkmale', titel: 'Beispiele statt Regeln',
@@ -75,12 +86,12 @@ export default {
     antworten: [{ t: 'Der Wald hat zu wenige Bäume für die Grenze' }, { t: 'Er vergibt Klassen je Pixel, keine Nummern je Kern', richtig: true }, { t: 'Es fehlen gemalte Beispiele an der Berührung' }],
     warum: '**Klassen, keine Nummern.** Der Wald sagt zu jedem Pixel, *was* es ist, nicht *welchem* Kern es gehört. Beide Flächen tragen dieselbe Klasse und hängen zusammen, also zählt man eine. Zum Trennen braucht es einen weiteren Schritt, etwa eine Wasserscheide, oder eine eigene Klasse für die Grenze, die man mitmalt.',
   },
-  abb: 'Hinten das Bild mit deinen Strichen, vorn die Vorhersage mit wahrem Rand. Rechts jedes gemalte Pixel als Punkt, graue Wände trennen Zelle und Grund.',
+  abb: 'Zieh über das Bild: Du malst Beispiele, ihre Klasse kommt aus der Wahrheit. Zeig auf die Maske: Du siehst, wie der Wald dort abstimmt.',
   regler: [
-    { id: 'n', name: 'Gemalte Pixel', min: 20, max: GEMALT.length, schritt: 1, wert: 60 },
+    { id: 'n', name: 'Gemalte Pixel', min: 20, max: MAX, schritt: 1, wert: 60 },
     { id: 'b', name: 'Bäume *B*', min: 1, max: 60, schritt: 1, wert: 25 },
     { id: 'sigma', name: 'Filtergröße σ', min: 0.5, max: 4, schritt: 0.25, wert: 1, einheit: 'px', stellen: 2 },
-    { id: 'x', name: 'Prüfpixel, Spalte', min: 1, max: NX, schritt: 1, wert: 13 },
+    { id: 'x', name: 'Gefragtes Pixel', min: 0, max: N - 1, schritt: 1, wert: 5 * NX + 16, format: (v) => `${Math.round(v) % NX + 1} | ${Math.floor(Math.round(v) / NX) + 1}` },
   ],
   werte: (p) => { const r = rechne(p); return [
     { name: sag('Überdeckung IoU', 'Overlap IoU'), wert: fest(r.iou, 2) },
@@ -88,11 +99,11 @@ export default {
     { name: sag('Stimmen für Zelle', 'Votes for cell'), wert: `${r.stimmen[probe(p)]} / ${p.b}` },
   ]; },
   rechnung: (p) => { const r = rechne(p), i = probe(p), v = r.stimmen[i], [w, k] = regel(r, i); return [`*P* = ${v} / ${p.b} = ${fest(v / p.b, 2)} ${2 * v > p.b ? `> ${fest(0.5, 1)}: ${sag('Zelle', 'cell')}` : `≤ ${fest(0.5, 1)}: ${sag('Grund', 'background')}`}`, `${sag('Baum 1:', 'Tree 1:')} ${w ? `${w} → ` : ''}${k}`]; },
-  aufgabe: { text: 'Die hellen Tropfen gelten als Zelle. Bring die Überdeckung auf mindestens 0,75.', geschafft: (p) => rechne(p).iou >= 0.75, lob: 'Ein paar Striche auf die Tropfen, und der Raum wird neu geschnitten. Beispiele dort, wo der Wald irrt, helfen mehr als viele gleiche.' },
+  aufgabe: { text: 'Die hellen Tropfen gelten als Zelle. Bring die Überdeckung auf mindestens 0,75.', geschafft: (p) => rechne(p).iou >= 0.75, lob: 'Ein paar Striche auf die Tropfen genügen. Beispiele helfen dort am meisten, wo der Wald irrt.' },
   demo: [
-    { text: 'Jedes gemalte Pixel wird ein Punkt im Raum der Merkmale. Ein einzelner Baum schneidet ihn in Quader.', dauer: 6, p: { n: 60, b: 1, sigma: 1, x: 8 } },
-    { text: 'Viele Bäume, jeder mit anderer Auswahl der Beispiele, stimmen ab. Aus glatten Schnitten werden Stufen.', dauer: 6, p: { b: 40 } },
-    { text: 'Der Wald irrt bei den Tropfen, die hat er nie gesehen. Also malst du dort weiter.', dauer: 7, p: { n: GEMALT.length } },
+    { text: 'Jedes gemalte Pixel wird ein Punkt in beiden Diagrammen. Ein einzelner Baum teilt sie mit wenigen geraden Schnitten.', dauer: 6, p: { n: 60, b: 1, sigma: 1, x: 5 * NX + 31 } },
+    { text: 'Viele Bäume, jeder mit anderer Auswahl der Beispiele, stimmen ab. Beim hellen Tropfen irren sich die meisten.', dauer: 6, p: { b: 40, x: 5 * NX + 25 } },
+    { text: 'Tropfen hat der Wald nie gesehen. Also malst du dort weitere Beispiele, und er stimmt anders ab.', dauer: 7, p: { n: MAX } },
     { text: 'Ein großer Filter sieht mehr Umgebung, aber die Ränder verschwimmen.', dauer: 6, p: { sigma: 4 } },
   ],
   quellen: [
@@ -116,62 +127,48 @@ export default {
       antworten: ['The forest has too few trees to see the border', 'It gives classes per pixel, not numbers per nucleus', 'Painted examples are missing where they touch'],
       warum: '**Classes, not numbers.** For every pixel the forest says *what* it is, not *which* nucleus it belongs to. Both areas carry the same class and are connected, so you count one. To separate them you need another step, such as a watershed, or a class of its own for the border that you paint as well.',
     },
-    abb: 'At the back the image with your strokes, in front the prediction with the true outline. Right: painted pixels as points, grey walls split cell and ground.',
-    regler: { n: { name: 'Painted pixels' }, b: { name: 'Trees *B*' }, sigma: { name: 'Filter size σ' }, x: { name: 'Test pixel, column' } },
-    aufgabe: { text: 'The bright droplets count as cells. Bring the overlap to at least 0.75.', lob: 'A few strokes on the droplets, and the space is cut anew. Examples where the forest is wrong help more than many similar ones.' },
+    abb: 'Drag across the image: you paint examples, their class comes from the ground truth. Point at the mask: you see how the forest votes there.',
+    regler: { n: { name: 'Painted pixels' }, b: { name: 'Trees *B*' }, sigma: { name: 'Filter size σ' }, x: { name: 'Pixel in question' } },
+    aufgabe: { text: 'The bright droplets count as cells. Bring the overlap to at least 0.75.', lob: 'A few strokes on the droplets are enough. Examples help most where the forest is wrong.' },
     demo: [
-      'Every painted pixel becomes a point in feature space. A single tree cuts it into boxes.',
-      'Many trees, each with a different selection of examples, take a vote. Smooth cuts turn into steps.',
-      'The forest is wrong about the droplets, it has never seen them. So you paint there next.',
+      'Every painted pixel becomes a point in both plots. A single tree divides them with a few straight cuts.',
+      'Many trees, each with a different selection of examples, take a vote. At the bright droplet most of them are wrong.',
+      'The forest has never seen droplets. So you paint more examples there, and it votes differently.',
       'A large filter sees more of the surroundings, but the edges blur.',
     ],
   },
   szene(k, p) {
-    const F = 8.8 / NX, XB = -5.3, ZH = -3.7, ZV = 1.3, B = 7.9, H = 5, T = 7, X0 = 1.35, Z0 = 2.9, Y0 = 0.05, { THREE } = k.t;
-    const bildtafel = (z) => { const g = k.zeige(k.m.tafel(NX * F, NY * F, { nx: NX, ny: NY, dicke: 0.1 })); g.rotation.x = -Math.PI / 2; g.position.set(XB, 0.06, z); return g; }, oben = bildtafel(ZH), unten = bildtafel(ZV);
-    const auf = (z, x, y, h = 0.16) => [XB + (x + 0.5 - NX / 2) * F, h, z + (y + 0.5 - NY / 2) * F];
-    const rand = []; for (let y = 0; y < NY; y++) for (let x = 0; x < NX; x++) { const v = WAHR.d[y * NX + x]; if (x < NX - 1 && WAHR.d[y * NX + x + 1] !== v) rand.push([auf(ZV, x + 0.5, y - 0.5), auf(ZV, x + 0.5, y + 0.5)]); if (y < NY - 1 && WAHR.d[(y + 1) * NX + x] !== v) rand.push([auf(ZV, x - 0.5, y + 0.5), auf(ZV, x + 0.5, y + 0.5)]); }
-    k.zeige(k.t.striche(rand, { px: 2, hand: 0 }));
-    // Raum der Merkmale: Helligkeit nach rechts, Kante nach hinten, Textur nach oben
-    const im = (h, e, t) => [X0 + h / G * B, Y0 + t / G * H, Z0 - e / G * T], kasten = k.zeige(k.t.quader(B, H, T, { glas: true, px: 1.2, alpha: 0.1 })); kasten.position.set(X0 + B / 2, Y0 + H / 2, Z0 - T / 2);
-    // Gitter am Boden: Ohne es kippt der Kasten im Auge, und oben und hinten sind nicht zu unterscheiden
-    k.zeige(k.t.striche([0, 1, 2, 3, 4].flatMap((q) => [[im(0, q * G / 4, 0), im(G, q * G / 4, 0)], [im(q * G / 4, 0, 0), im(q * G / 4, G, 0)]]), { px: 1, hand: 0, alpha: 0.35 }));
-    for (const [von, bis, i, dx, dy] of [[[0, 0, 0], [G * 1.06, 0, 0], 0, -24, 22], [[0, 0, 0], [0, G * 1.08, 0], 1, -14, -18], [[G, 0, 0], [G, 0, G * 1.1], 2, 14, -18]]) { k.zeige(k.t.pfeil(im(...von), im(...bis), { px: 2.4 })); k.schild(sag(...NAMEN[i]), im(...bis), { dx, dy, linie: false }); }
-    // Wände zwischen den Bereichen, in denen die Mehrheit für Zelle oder für Grund stimmt, in Zeilen zusammengefasst
-    const MAX = 9000, geo = new THREE.BufferGeometry(), pos = new THREE.BufferAttribute(new Float32Array(MAX * 12), 3), idx = new Uint32Array(MAX * 6); for (let i = 0; i < MAX; i++) idx.set([0, 1, 2, 0, 2, 3].map((v) => i * 4 + v), i * 6);
-    geo.setAttribute('position', pos); geo.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(MAX * 8).fill(0.5), 2)); geo.setIndex(new THREE.BufferAttribute(idx, 1));
-    const koerper = k.zeige(k.f.blatt(1, 1, 1, { marke: 0, alpha: 0.85 })); koerper.geometry.dispose(); koerper.geometry = geo; koerper.frustumCulled = false;
-    const kanten = k.zeige(k.t.striche(Array.from({ length: 5000 }, () => [[0, 0, 0], [0, 0, 0]]), { px: 1.4, hand: 0, alpha: 0.7 }));
-    // Eine Kugel je gemaltem Pixel in der Farbe seiner Klasse, die letzte ist das Prüfpixel
-    const wolke = k.zeige(new THREE.InstancedMesh(new THREE.SphereGeometry(0.14, 14, 10), new THREE.MeshLambertMaterial(), GEMALT.length + 1)), lage = new THREE.Matrix4(), ton = [1, 2, 5].map((m) => { const q = k.f.blatt(1, 1, 1, { marke: m }), c = q.material.uniforms.uHell.value.clone(); q.geometry.dispose(); q.material.dispose(); return c; });
-    wolke.frustumCulled = false; const kugel = (i, o, t, gr) => { wolke.setMatrixAt(i, lage.makeScale(gr, gr, gr).setPosition(...o)); wolke.setColorAt(i, ton[t]); };
-    const ziel = k.zeige(k.f.faden(Array.from({ length: 5 }, () => [0, 0, 0]), { marke: 'frage', px: 3.4 })), hin = k.zeige(k.f.faden(Array.from({ length: 21 }, (_, i) => [i, 0, 0]), { marke: 'frage', px: 2.8, fluss: 4 })), lot = k.zeige(k.f.faden([[0, 0, 0], [0, 1, 0]], { marke: 'frage', px: 2 }));
-    k.schild(sag('Gemalt', 'Painted'), auf(ZH, 3, 0), { dx: 4, dy: -28, handy: false }); k.schild(sag('Vorhersage', 'Prediction'), auf(ZV, 6, -2.6), { dx: 0, dy: 0, linie: false, handy: false });
-    k.griff('x', () => auf(ZV, p.x - 1, ZEILE + 7), { richtung: [1, 0, 0], proEinheit: 1 / F });
-    const SPRUNG = [1, G * G, G], trenne = (voll) => {
-      let n = 0; const strecken = [], a = [0, 0, 0], ecke = (u, v, w, i, j, l) => { a[u] = i; a[v] = j; a[w] = l; return im(...a); };
-      // Flächen quer zu u, zusammengefasst in Läufen entlang w; danach die Kanten entlang w
-      for (const [u, v, w] of [[0, 1, 2], [1, 2, 0], [2, 1, 0]]) for (let i = 1; i < G; i++) for (let j = 0; j < G; j++) for (let l = 0, seit = -1, o = i * SPRUNG[u] + j * SPRUNG[v]; l <= G; l++, o += SPRUNG[w]) {
-        if (l < G && voll[o] !== voll[o - SPRUNG[u]]) { if (seit < 0) seit = l; } else if (seit >= 0) { if (n < MAX) { pos.array.set([...ecke(u, v, w, i, j, seit), ...ecke(u, v, w, i, j + 1, seit), ...ecke(u, v, w, i, j + 1, l), ...ecke(u, v, w, i, j, l)], n * 12); n++; } seit = -1; }
-      }
-      for (const [u, v, w] of [[0, 1, 2], [1, 2, 0], [0, 2, 1]]) for (let i = 1; i < G; i++) for (let j = 1; j < G; j++) for (let l = 0, seit = -1, o = i * SPRUNG[u] + j * SPRUNG[v]; l <= G; l++, o += SPRUNG[w]) {
-        let da = false; if (l < G) { const c = voll[o - SPRUNG[u] - SPRUNG[v]], f = voll[o], sum = c + f + voll[o - SPRUNG[v]] + voll[o - SPRUNG[u]]; da = sum === 1 || sum === 3 || (sum === 2 && c === f); }
-        if (da) { if (seit < 0) seit = l; } else if (seit >= 0) { if (strecken.length < 5000) strecken.push([ecke(u, v, w, i, j, seit), ecke(u, v, w, i, j, l)]); seit = -1; }
-      }
-      pos.needsUpdate = true; geo.setDrawRange(0, n * 6); kanten.setze(strecken);
+    // Ziehen auf dem Bild malt Beispiele mit einem Pinsel von 2 x 2 Pixeln, auch zwischen zwei Meldungen des Zeigers
+    let letzter = null, malt = false; const pinsel = (x, y, art) => {
+      const [a, b] = art === 'start' || !letzter ? [x, y] : letzter, n = Math.max(Math.abs(x - a), Math.abs(y - b), 1); letzter = [x, y]; let dazu = 0;
+      for (let i = 0; i <= n; i++) for (const [u, v] of [[0, 0], [1, 0], [0, 1], [1, 1]]) { const c = Math.round(a + (x - a) * i / n) + u, d = Math.round(b + (y - b) * i / n) + v; if (c < NX && d < NY && beispiel(d * NX + c, p.n + dazu)) dazu++; }
+      malt = true; if (dazu) { if (p.n + dazu > MAX) k.setze('n', MAX - dazu); k.setze('n', p.n + dazu); } malt = false; // Ist der Regler voll, erst zurück, damit alles neu gerechnet wird
     };
-    let letzte = '';
+    /** Schnittlinien zwischen Zelle und Grund: waagrechte und senkrechte Läufe, wie die Bäume schneiden */
+    const linien = (z, f, da) => { for (const quer of [false, true]) for (let a = 1; a < G; a++) for (let b = 0, seit = -1; b <= G; b++) { const o = quer ? b * G + a : a * G + b, grenze = b < G && da[o] !== da[o - (quer ? 1 : G)]; if (grenze && seit < 0) seit = b; else if (!grenze && seit >= 0) { z.linie(quer ? [f.ecke(a, seit), f.ecke(a, b)] : [f.ecke(seit, a), f.ecke(b, a)], { farbe: 'tinte', px: 2, strich: true, saum: 'papier' }); seit = -1; } } };
     return {
-      neu() {
-        const r = rechne(p), [h, e, t] = r.F.map((f) => f.d), platz = (i) => im(h[i] + 0.5, e[i] + 0.5, t[i] + 0.5);
-        if (letzte !== r.s) {
-          letzte = r.s; const l = new Uint8Array(N); r.proben.forEach(([i, kl]) => { l[i] = kl; }); oben.marken(BILD, { b: NX, h: NY, d: l }, { deck: 1, rand: false }); unten.marken(BILD, r.zelle, { deck: 0.72, rand: false });
-          trenne(r.raum.map((v) => (2 * v > p.b ? 1 : 0)));
-          GEMALT.forEach(([i, kl], j) => kugel(j, platz(i), kl - 1, j < p.n ? 1 : 0));
-        }
-        const i = probe(p), x = i % NX, c = platz(i); kugel(GEMALT.length, c, 2, 1.9); wolke.instanceMatrix.needsUpdate = wolke.instanceColor.needsUpdate = true; lot.setze([c, [c[0], Y0, c[2]]]);
-        ziel.setze([[-1, -1], [2, -1], [2, 2], [-1, 2], [-1, -1]].map(([u, v]) => auf(ZV, x + u - 0.5, ZEILE + v - 0.5, 0.2)));
-        const a = auf(ZV, x, ZEILE, 0.25), m = [(a[0] + c[0]) / 2, 8, (a[2] + c[2]) / 2]; hin.setze(Array.from({ length: 21 }, (_, q) => { const f = q / 20; return a.map((v, w) => v * (1 - f) ** 2 + 2 * m[w] * f * (1 - f) + c[w] * f * f); }));
+      neu(p) { if (!malt && !vorfuehrung()) vergiss(p.n); },
+      male(z) {
+        const r = rechne(p), h = z.hoch, u = z.u, i = probe(p), xi = i % NX, yi = Math.floor(i / NX), [H, E, T] = r.F.map((f) => f.d), wert = (m) => { const f = r.F[m]; return fest(f.min + (f.d[i] + 0.5) / G * (f.max - f.min), 2); }, b = h ? 13.6 : 13.8;
+        const ein = z.druck(BILD, { x: h ? 0.4 : 0.7, y: h ? 1.25 : 1.5, b, titel: sag('Bild mit gemalten Beispielen', 'Image with painted examples'), gitter: false }), gemalt = new Uint8Array(N); r.proben.forEach(([q, kl]) => { gemalt[q] = kl; }); z.marken(ein, { b: NX, h: NY, d: gemalt }, { hebung: 0.04 });
+        const aus = z.leer(NX, NY, { x: h ? 0.4 : 15.5, y: h ? 17.05 : 1.5, b, titel: sag('Maske, Linie: wahrer Rand', 'Mask, line: true outline') }); z.marken(aus, r.zelle, { hebung: 0.05 }); z.schnitt(aus, WAHR, { voll: true, px: 1.6 });
+        // Zwei Schnitte durch den Merkmalsraum, beide durch das gelbe Pixel. Je einiger der Wald, desto satter der Grund. Punkte nah am Schnitt sind satt, die anderen blass
+        const y1 = h ? 8.6 : 9.6, schnitt = (x, m, q, stimmen) => {
+          const f = z.leer(G, G, { x, y: y1, b: h ? 6.2 : 8 }), v = male(G, G, (a, c) => stimmen(a, G - 1 - c), Uint8Array), Y = r.F[m].d, Q = r.F[q].d, unten = f.y + f.h + 0.18, hoch = `↑ ${sag(...NAMEN[m])}`, weiter = `${h ? sag('hell', 'bright') : sag(...NAMEN[0])} →`, px = 13 * Math.min(1, (f.b + 0.36) / (z.textbreite(hoch, 13, 700) + z.textbreite(weiter, 13, 700) + (h ? 6 : 12) / u));
+          z.toene(f, (j) => { const s = 2 * v.d[j] / p.b - 1; return [s > 0 ? 1 : 2, 0.14 + 0.3 * Math.abs(s)]; }); linien(z, f, v.d.map((s) => (2 * s > p.b ? 1 : 0)));
+          for (const nah of [false, true]) for (const [j, kl] of r.proben) if ((Math.abs(Q[j] - Q[i]) <= 4) === nah) z.kreis(...f.mitte(H[j], G - 1 - Y[j]), Math.max(3.4 / u, 0.45 * f.s), { farbe: kl, rand: 'papier', px: 1, deck: nah ? 1 : 0.3 });
+          z.text(hoch, f.x - 0.18, unten + 15 / u, { px, gewicht: 700 }); z.text(weiter, f.x + f.b + 0.18, unten + 15 / u, { px, gewicht: 700, an: 'rechts' }); if (!h) z.text(sag(`Schnitt bei ${NAMEN[q][0]} ${wert(q)}`, `Section at ${NAMEN[q][1].toLowerCase()} ${wert(q)}`), f.x - 0.18, unten + 33 / u, { px: 13, deck: 0.86 });
+          return f.mitte(H[i], G - 1 - Y[i]);
+        };
+        const punkte = [schnitt(h ? 0.4 : 0.7, 2, 1, (x, y) => r.raum[(E[i] * G + y) * G + x]), schnitt(h ? 7.6 : 9.9, 1, 2, (x, y) => r.raum[(y * G + T[i]) * G + x])], zug = { farbe: 'frage', px: 2.5, saum: true };
+        for (const q of punkte) { z.pfeil([ein.mitte(xi, yi)[0], ein.y + (yi + 1) * ein.s], [q[0], q[1] - 0.3], zug); z.kreis(...q, 6 / u, { farbe: 'frage', rand: 'tinte', px: 2 }); }
+        // Abstimmung: eine Karte je Baum, zuerst die Stimmen für Zelle
+        const ja = r.stimmen[i], spalten = h ? 6 : 10, reihen = Math.ceil(p.b / spalten), s = h ? Math.min(0.86, 5.6 / reihen) : 0.92, vx = h ? 14.4 : 19.8, vy = h ? y1 : y1 + 0.4;
+        for (let q = 0; q < p.b; q++) z.rechteck(vx + (q % spalten) * s, vy + Math.floor(q / spalten) * s, s - 0.14, s - 0.14, { farbe: q < ja ? 1 : 2, hebung: 0.05 });
+        const ty = vy + reihen * s + 0.75; z.text(h ? `${ja} / ${p.b}` : u < 20 ? sag(`${ja} von ${p.b} für Zelle`, `${ja} of ${p.b} for cell`) : p.b < 2 ? (ja ? sag('Der Baum stimmt für Zelle', 'The tree votes for cell') : sag('Der Baum stimmt für Grund', 'The tree votes for background')) : sag(`${ja} von ${p.b} Bäumen stimmen für Zelle`, `${ja} of ${p.b} trees vote for cell`), vx, ty, { gewicht: 700, max: 9.6 });
+        const [mx, my] = aus.mitte(xi, yi); if (!h) z.pfeil([vx + 4.5 * s, vy - 0.3], [mx, my + 0.35], zug); for (const f of [ein, aus]) z.rahmen(f, xi, yi, 1, { dick: 2.5, aussen: 0.1 });
+        const farben = [[1, sag('Zelle', 'Cell')], [2, sag('Grund', 'Background')]]; if (h) farben.forEach((q, j) => z.legende([q], 14.4, 18 + j * 1.1, { px: 13 })); else z.legende(farben, vx, 19, { px: 13 });
+        z.zeig(ein, pinsel); z.zeig(aus, (x, y) => k.setze('x', y * NX + x));
       },
     };
   },

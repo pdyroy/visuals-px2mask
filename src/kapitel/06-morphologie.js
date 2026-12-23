@@ -1,5 +1,5 @@
-// Morphologie: eine Schablone fährt über die Maske. Ob sie ganz aufliegt oder nur berührt, entscheidet über das Pixel. Links vorher, rechts nachher
-import { male, element, erodiere, dilatiere, oeffne, schliesse, komponenten, fest } from '../rechnen.js';
+// Morphologie: eine Schablone fährt über die Maske. Ob sie ganz aufliegt oder nur berührt, entscheidet über das Pixel. Maske, Schablone vergrößert, Ergebnis
+import { male, wende, element, erodiere, dilatiere, oeffne, schliesse, komponenten, fest } from '../rechnen.js';
 import { sag } from '../sprache.js';
 
 const NX = 40, NY = 36, N = NX * NY, KERN = [[10.2, 14.3, 8.4], [29.6, 20.2, 7.9]];
@@ -9,7 +9,7 @@ const steg = (x, y) => { const [[a, b], [c, d]] = KERN, l = Math.hypot(c - a, d 
 const hat = (l, x, y) => l.some(([u, v]) => u === x && v === y);
 const A = male(NX, NY, (x, y) => (!hat(LOCH, x, y) && (KERN.some(([u, v, r]) => Math.hypot(x - u, y - v) <= r) || steg(x, y) || hat(KRUME, x, y)) ? 1 : 0), Uint8Array);
 const zaehle = (m) => m.d.reduce((s, v) => s + v, 0), FLAECHE = zaehle(A), OBJEKTE = komponenten(A).n;
-const TUT = { schrumpfen: erodiere, wachsen: dilatiere, oeffnen: oeffne, schliessen: schliesse }, FARBEN = [2, 3, 7, 4, 6, 8, 1];
+const TUT = { schrumpfen: erodiere, wachsen: dilatiere, oeffnen: oeffne, schliessen: schliesse }, FARBEN = [2, 1, 3, 7, 4, 6, 8, 5];
 let merk = { s: '' };
 /** Ergebnis und für jedes Pixel der Augenblick auf dem Weg der Schablone, an dem es entschieden ist */
 function rechne(p) {
@@ -25,8 +25,8 @@ function rechne(p) {
 }
 const urteil = (p) => {
   const { da, n } = rechne(p).felder(p.weg);
-  if (p.op === 'schrumpfen') return da === n ? sag('Alle: Sie passt, das Pixel bleibt', 'All: it fits, the pixel stays') : sag('Nicht alle: Das Pixel fällt weg', 'Not all: the pixel is dropped');
-  if (p.op === 'wachsen') return da ? sag('Mindestens eines: Das Pixel gehört dazu', 'At least one: the pixel belongs') : sag('Keines: Das Pixel bleibt leer', 'None: the pixel stays empty');
+  if (p.op === 'schrumpfen') return da === n ? sag('Alle: Sie passt, das Pixel bleibt', 'All: it fits, the pixel stays') : A.d[p.weg] ? sag('Nicht alle: Das Pixel fällt weg', 'Not all: the pixel is dropped') : sag('Nicht alle: Das Pixel bleibt leer', 'Not all: the pixel stays empty');
+  if (p.op === 'wachsen') return da ? sag('Mindestens eines: Das Pixel gehört dazu', 'At least one: the pixel belongs to it') : sag('Keines: Das Pixel bleibt leer', 'None: the pixel stays empty');
   if (p.op === 'oeffnen') return da === n ? sag('Alle: Sie passt, ihre ganze Fläche bleibt', 'All: it fits, its whole area stays') : sag('Nicht alle: Diese Lage zählt nicht', 'Not all: this position does not count');
   return da ? sag('Sie berührt die Maske: Diese Lage zählt nicht', 'It touches the mask: this position does not count') : sag('Keines: Ihre ganze Fläche bleibt Hintergrund', 'None: its whole area stays background');
 };
@@ -47,7 +47,7 @@ export default {
     antworten: [{ t: 'Sie bleiben ein Objekt, fast unverändert', richtig: true }, { t: 'Sie werden an der Einschnürung getrennt' }, { t: 'Beide schrumpfen um den Radius der Scheibe' }],
     warum: '**Sie bleiben ein Objekt.** Öffnen behält alles, was die Scheibe von innen erreicht, und in runde Kerne passt sie fast überall hinein. Das Schrumpfen allein kann die beiden trennen, doch das Wachsen klebt sie danach wieder zusammen. Öffnen löst nur schmale Brücken. Für überlappende Kerne gibt es die Wasserscheide im nächsten Kapitel.',
   },
-  abb: 'Links die Maske; die Schablone ist orange, wo sie aufliegt. Rechts das Ergebnis: je Objekt eine Farbe, dunkelgrau fiel weg, blass kam dazu.',
+  abb: 'Die Schablone ist satt gelb, wo sie auf der Maske liegt, und blass, wo nicht. Im Ergebnis hat jedes Objekt eine Farbe. Zeig auf die Maske.',
   regler: [
     { id: 'op', name: 'Schritt', art: 'wahl', wahl: [['schrumpfen', 'Schrumpfen'], ['wachsen', 'Wachsen'], ['oeffnen', 'Öffnen'], ['schliessen', 'Schließen']], wert: 'schrumpfen' },
     { id: 'r', name: 'Radius der Schablone', min: 1, max: 5, schritt: 1, wert: 2, einheit: 'px' },
@@ -59,7 +59,7 @@ export default {
     { name: sag('Felder auf Maske', 'Cells on mask'), wert: `${f.da} / ${f.n}` },
   ]; },
   rechnung: (p) => { const { da, n } = rechne(p).felder(p.weg); return [`${da} ${sag('von', 'of')} ${n} ${sag('Feldern der Schablone liegen auf der Maske', 'cells of the template lie on the mask')}`, urteil(p)]; },
-  aufgabe: { text: 'Am Ende sollen genau zwei Objekte übrig sein, mit höchstens 10 % weniger Fläche.', geschafft: (p) => { const r = rechne(p); return r.k.n === 2 && Math.abs(r.flaeche / FLAECHE - 1) <= 0.1; }, lob: 'Öffnen räumt Krümel und Brücke weg und gibt den Kernen ihre Größe zurück. Was beim Schrumpfen ganz verschwand, kommt nicht wieder.' },
+  aufgabe: { text: 'Am Ende sollen genau zwei Objekte übrig sein, mit höchstens 10 % weniger Fläche.', geschafft: (p) => { const r = rechne(p); return r.k.n === 2 && Math.abs(r.flaeche / FLAECHE - 1) <= 0.1; }, lob: 'Öffnen räumt Krümel und Brücke weg, die Kerne bekommen ihre Größe zurück. Was ganz verschwand, kommt nicht wieder.' },
   demo: [
     { text: 'Schrumpfen: Ein Pixel bleibt nur, wenn die Schablone dort ganz aufliegt. Am Rand hängt sie über.', dauer: 7, p: { op: 'schrumpfen', r: 2, weg: N - 1 } },
     { text: 'Öffnen lässt danach wieder wachsen. Krümel und Brücke sind weg, die Kerne haben fast ihre alte Form.', dauer: 6, p: { op: 'oeffnen' } },
@@ -87,9 +87,9 @@ export default {
       antworten: ['They stay one object, almost unchanged', 'They are separated at the constriction', 'Both shrink by the radius of the disc'],
       warum: '**They stay one object.** Opening keeps everything the disc can reach from inside, and in round nuclei it fits almost everywhere. Shrinking alone can separate the two, but growing glues them together again. Opening only breaks narrow bridges. For overlapping nuclei there is the watershed in the next chapter.',
     },
-    abb: 'Left the mask; the template is orange where it rests on it. Right the result: one colour per object, dark grey was dropped, pale was added.',
+    abb: 'The template is bright yellow where it rests on the mask and pale where it does not. In the result each object has a colour. Point at the mask.',
     regler: { op: { name: 'Step', wahl: { schrumpfen: 'Shrink', wachsen: 'Grow', oeffnen: 'Open', schliessen: 'Close' } }, r: { name: 'Template radius' }, weg: { name: 'Template path' } },
-    aufgabe: { text: 'Exactly two objects should be left at the end, with at most 10 % less area.', lob: 'Opening clears away crumbs and bridge and gives the nuclei their size back. What vanished completely while shrinking does not return.' },
+    aufgabe: { text: 'Exactly two objects should be left at the end, with at most 10 % less area.', lob: 'Opening clears away crumbs and bridge, the nuclei get their size back. What vanished completely does not return.' },
     demo: [
       'Shrinking: a pixel only stays if the template rests on the mask entirely. At the edge it hangs over.',
       'Opening lets things grow again afterwards. Crumbs and bridge are gone, the nuclei almost have their old shape.',
@@ -99,31 +99,31 @@ export default {
     quellen: ['OpenCV: Morphological Transformations', 'scikit-image: footprints (source code)', 'ImageJ: MorphoLibJ'],
   },
   szene(k, p) {
-    const F = 0.234, B = NX * F, T = NY * F, H = 0.3, X = 5.05, Z = -0.75, D = 0.3;
-    const vor = k.zeige(k.m.saeulen(NX, NY, { b: B, t: T, luecke: 0 })), nach = k.zeige(k.m.saeulen(NX, NY, { b: B, t: T, luecke: 0 })); vor.position.set(-X, 0, Z); nach.position.set(X, 0, Z);
-    vor.setze((x, y, i) => ({ h: A.d[i] ? H : 0.03, grau: A.d[i] ? 0.62 : 0.97 }));
-    const M = 11, muenze = k.zeige(k.m.saeulen(M, M, { b: M * F, t: M * F, luecke: 0 })), reif = k.zeige(k.t.strich(Array.from({ length: 90 }, (_, i) => [i, 0, 0]), { px: 2.6 }));
-    const ort = (s, x, y, h) => [(x + 0.5 - NX / 2) * F + s * X, h, (y + 0.5 - NY / 2) * F + Z], stelle = () => [p.weg % NX, Math.floor(p.weg / NX)];
-    /** Umriss einer Menge von Pixeln als geschlossene Folge von Ecken, relativ zur Mitte */
-    const umriss = (e) => { const drin = new Set(e.map(([u, v]) => `${u},${v}`)), da = (u, v) => drin.has(`${u},${v}`), kante = new Map(); for (const [u, v] of e) { if (!da(u, v - 1)) kante.set(`${u},${v}`, [u + 1, v]); if (!da(u + 1, v)) kante.set(`${u + 1},${v}`, [u + 1, v + 1]); if (!da(u, v + 1)) kante.set(`${u + 1},${v + 1}`, [u, v + 1]); if (!da(u - 1, v)) kante.set(`${u},${v + 1}`, [u, v]); } const s = [...kante.keys()][0].split(',').map(Number), l = [s]; for (let q = kante.get(s.join()); q.join() !== s.join() && l.length < 88; q = kante.get(q.join())) l.push(q); return [...l, s]; };
-    const ziel = k.zeige(k.f.faden(Array.from({ length: 90 }, () => [0, 0, 0]), { marke: 'frage', px: 3.4 })), hin = k.zeige(k.f.faden(Array.from({ length: 21 }, (_, i) => [i, 0, 0]), { marke: 'frage', px: 3, fluss: 4 }));
-    k.schild(sag('Maske *A*', 'Mask *A*'), ort(-1, 4, 0, 0.1), { dx: 0, dy: -34 }); k.schild(sag('Ergebnis', 'Result'), ort(1, NX - 5, 0, 0.1), { dx: 0, dy: -34 });
-    k.schild(sag('Schablone *B*', 'Template *B*'), () => { const [x, y] = stelle(); return ort(-1, x, y, H + D + 0.2); }, { dx: -54, dy: -62 });
-    k.griff('weg', () => { const [x, y] = stelle(); return ort(-1, x + p.r + 2.6, y, H); }, { richtung: [1, 0, 0], proEinheit: 1 / F });
-    k.griff('weg', () => { const [x, y] = stelle(); return ort(-1, x, y + p.r + 3, H); }, { richtung: [0, 0, 1], proEinheit: NX / F });
+    const zeige = (x, y) => k.setze('weg', y * NX + x);
     return {
-      neu() {
-        const r = rechne(p), [x0, y0] = stelle(), rand = umriss(r.e), drin = new Set(r.e.map(([u, v]) => `${u},${v}`));
-        muenze.position.set(...ort(-1, x0, y0, H + 0.02));
-        muenze.setze((u, v) => { const a = u - (M - 1) / 2, b = v - (M - 1) / 2, x = x0 + a, y = y0 + b; if (!drin.has(`${a},${b}`)) return { weg: true }; const auf = x >= 0 && y >= 0 && x < NX && y < NY && A.d[y * NX + x]; return { h: a || b ? D : D + 0.3, grau: 1, marke: auf ? 'frage' : 0, deck: 0.95 }; });
-        const ring = (s, l, h) => l.map(([u, v]) => ort(s, x0 + u - 0.5, y0 + v - 0.5, h)); reif.setze(ring(-1, rand, H + D + 0.04));
-        nach.setze((x, y, i) => {
-          const alt = A.d[i], neu = r.aus.d[i]; if (r.zeit[i] > p.weg) return { h: 0.03, grau: 0.97 };
-          if (neu) return { h: H, grau: 1, marke: r.farbe[r.k.marken.d[i]], deck: alt ? 1 : 0.5 };
-          return alt ? { h: 0.1, grau: 0.42 } : { h: 0.03, grau: 0.86 };
-        });
-        const punkt = p.op === 'schrumpfen' || p.op === 'wachsen', hoch = (r.zeit[p.weg] <= p.weg && r.aus.d[p.weg] ? H : 0.12) + 0.05; ziel.setze(ring(1, punkt ? [[0, 0], [1, 0], [1, 1], [0, 1], [0, 0]] : rand, hoch));
-        const a = ort(-1, x0, y0, H + D + 0.35), e = ort(1, x0, y0, hoch), m = [(a[0] + e[0]) / 2, 7.4, (a[2] + e[2]) / 2]; hin.setze(Array.from({ length: 21 }, (_, q) => { const f = q / 20; return a.map((v, w) => v * (1 - f) ** 2 + 2 * m[w] * f * (1 - f) + e[w] * f * f); }));
+      male(z) {
+        const r = rechne(p), h = z.hoch, u = z.u, x0 = p.weg % NX, y0 = Math.floor(p.weg / NX), { da, n } = r.felder(p.weg), punkt = p.op === 'schrumpfen' || p.op === 'wachsen', b = h ? 11.8 : 13.6, GRAU = 0.62, OFFEN = 0.88;
+        const drin = new Set(r.e.map(([a, c]) => `${a},${c}`)), auf = (x, y) => x >= 0 && y >= 0 && x < NX && y < NY && A.d[y * NX + x] > 0, form = male(NX, NY, (x, y) => (drin.has(`${x - x0},${y - y0}`) ? 1 : 0), Uint8Array);
+        const vor = z.druck(A, { x: h ? 0.4 : 0.8, y: h ? 1.15 : 1.5, b, titel: sag('Maske *A*', 'Mask *A*'), ton: (v) => (v ? GRAU : 1), gitter: false }), titel = { schrumpfen: ['Ergebnis: geschrumpft', 'Result: shrunk'], wachsen: ['Ergebnis: gewachsen', 'Result: grown'], oeffnen: ['Ergebnis: geöffnet', 'Result: opened'], schliessen: ['Ergebnis: geschlossen', 'Result: closed'] }[p.op];
+        // Ergebnis: grau fiel weg, farbig bleibt, blass kam dazu, der Rest ist noch nicht geprüft
+        const nach = z.druck(A, { x: h ? 0.4 : 15.6, y: h ? vor.y + vor.h + 1.35 : 1.5, b, titel: sag(...titel), ton: (v, i) => (r.zeit[i] > p.weg ? OFFEN : v && !r.aus.d[i] ? GRAU : 1), gitter: false }), fertig = (i) => r.zeit[i] <= p.weg && r.aus.d[i], neu = (fn) => ({ b: NX, h: NY, d: Array.from(A.d, fn) });
+        z.marken(nach, neu((_, i) => (fertig(i) ? r.farbe[r.k.marken.d[i]] : 0)), { hebung: 0.05 }); z.marken(nach, neu((v, i) => (fertig(i) && !v ? 1 : 0)), { farbe: 'papier', deck: 0.5, hebung: 0 });
+        // Schablone: sattes Gelb, wo sie aufliegt, blasses, wo sie übersteht
+        z.marken(vor, form, { farbe: '#ffe9a8', hebung: 0.05 }); z.marken(vor, wende(form, (v, i) => (v && A.d[i] ? 1 : 0), Uint8Array), { farbe: 'frage', hebung: 0 }); z.marken(vor, form, { farbe: 'transparent', hebung: 0, rand: 'tinte', px: 2 });
+        if (punkt) z.rahmen(nach, x0, y0, 1, { dick: 3, aussen: 0.06 }); else for (const [rand, px] of [['tinte', 5.5], ['frage', 3]]) z.marken(nach, form, { farbe: 'transparent', hebung: 0, rand, px });
+        // Dieselbe Stelle vergrößert, ein Zettel je Feld der Schablone. Außerhalb des Bildes liegt die Matte
+        const w = 2 * p.r + 3, q = p.r + 1, ort = (i) => [x0 + i % w - q, y0 + Math.floor(i / w) - q], raus = ([x, y]) => x < 0 || y < 0 || x >= NX || y >= NY;
+        const gross = z.druck(male(w, w, (x, y, i) => (auf(...ort(i)) ? GRAU : 1)), { ...(h ? { x: 13.3, y: 2.6, b: 6.2, titel: sag('Schablone *B*', 'Template *B*') } : { x: 3, y: 15, b: 4.6 }) }); z.loch(gross, male(w, w, (x, y, i) => (raus(ort(i)) ? 1 : 0), Uint8Array));
+        for (const [a, c] of r.e) { if (raus([x0 + a, y0 + c])) continue; const [x, y] = gross.ecke(a + q, c + q), s = gross.s, l = 1.5 / u; z.rechteck(x + l, y + l, s - 2 * l, s - 2 * l, { farbe: auf(x0 + a, y0 + c) ? 'frage' : '#ffe9a8', hebung: 0.03, rand: 'tinte', px: 1 }); } z.kreis(...gross.mitte(q, q), 4 / u, { farbe: 'tinte' });
+        const [ax, ay] = vor.mitte(x0, y0), [ex, ey] = nach.mitte(x0, y0), rs = (p.r + 0.5) * vor.s, zug = { farbe: 'frage', px: 3, saum: true };
+        if (h) z.pfeil([Math.min(ax + rs, vor.x + vor.b), ay], [gross.x - 0.4, gross.y + gross.h / 2], zug); else z.pfeil([ax, Math.min(ay + rs, vor.y + vor.h)], [gross.x + gross.b / 2, gross.y - 0.35], zug);
+        // Urteil an dieser Stelle. Lagen, die nicht zählen, haben keinen Pfeil ins Ergebnis
+        const passt = da === n, frei = da === 0, voll = A.d[p.weg] > 0, leer = sag('Das Pixel bleibt leer.', 'the pixel stays empty.'), bleibt = sag('Das Pixel bleibt.', 'the pixel stays.'), liegt = passt ? sag('Sie liegt ganz auf:', 'It fits completely:') : frei ? sag('Sie liegt daneben:', 'It misses the mask:') : sag('Sie steht über:', 'It hangs over:'), trifft = frei ? sag('Sie berührt nichts:', 'It touches nothing:') : sag('Sie berührt die Maske:', 'It touches the mask:'), nichts = sag('Die Lage zählt nicht.', 'it does not count.');
+        const [zaehlt, ...satz] = { schrumpfen: [true, liegt, passt ? bleibt : voll ? sag('Das Pixel fällt weg.', 'the pixel is dropped.') : leer], wachsen: [true, trifft, frei ? leer : voll ? bleibt : sag('Das Pixel kommt dazu.', 'the pixel is added.')], oeffnen: [passt, liegt, passt ? sag('Ihre Fläche bleibt.', 'its area stays.') : nichts], schliessen: [frei, trifft, frei ? sag('Ihre Fläche bleibt leer.', 'its area stays empty.') : nichts] }[p.op];
+        const tx = h ? 13.1 : gross.x + gross.b + 1, ty = h ? gross.y + gross.h + 1.7 : Math.min(gross.y + 1, 19.75 - 59 / u), max = h ? 6.7 : 9, kopf = sag(`${da} von ${n} Feldern`, `${da} of ${n} cells`), px = h ? 17 : 22; z.text(kopf, tx, ty, { px, gewicht: 700, max }); [h ? sag('liegen auf.', 'are on the mask.') : sag('der Schablone liegen auf.', 'of the template are on it.'), ...satz].forEach((t, i) => z.text(t, tx, ty + (h ? 23 + i * 20 : 21 + i * 19) / u, { gewicht: i ? 700 : 0, max }));
+        if (zaehlt) { const rn = (punkt ? 0.5 : p.r + 0.5) * nach.s + 0.1; if (h) z.pfeil([15.4, ty + 4.1], [Math.min(ex + rn, nach.x + nach.b), ey], { ...zug, bogen: 0.1 }); else z.pfeil([tx + z.textbreite(kopf, px, 700) + 0.5, ty - 0.25], [ex, Math.min(ey + rn, nach.y + nach.h)], { ...zug, bogen: -0.02 }); }
+        const kleiner = p.op === 'schrumpfen' || p.op === 'oeffnen'; [kleiner ? ['#9d9f9e', sag('fiel weg', 'dropped')] : ['#83b7eb', sag('blass: kam dazu', 'pale: added')], ['#dedfde', sag('noch offen', 'still open')]].forEach((e, i) => z.legende([e], h ? 13.1 : 22.6, (h ? nach.y + nach.h : 19.4) - 1.1 + i * 1.1, { px: 13 }));
+        z.zeig(vor, zeige); z.zeig(nach, zeige);
       },
     };
   },

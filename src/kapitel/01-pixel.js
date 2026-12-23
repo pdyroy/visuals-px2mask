@@ -1,13 +1,17 @@
 // Pixel: aus stetigem Licht wird eine Tabelle. Jedes Pixel sammelt Photonen auf seiner Fläche und rundet auf eine ganze Zahl
-import { zufall, normal, klemm, fest } from '../rechnen.js';
+import { zufall, normal, male, klemm, fest } from '../rechnen.js';
 import { sag } from '../sprache.js';
 
-// Längen in nm, Ursprung in der Mitte zwischen den zwei Punkten, y nach vorn. Helligkeit 1 heißt: 1 Photon je ms auf 100 x 100 nm
-const D = 320, S = 78, GRUND = 0.05, HELL = 0.9, BLASS = { x: 60, y: 540, s: 150, h: 0.2 }, FELD = { l: 600, r: 600, h: 580, v: 880 }, VERS = { x: 0, y: 150 }, SP = 6, ZE = 5;
+// Längen in nm, Ursprung in der Mitte zwischen den zwei Punkten, y nach unten. Helligkeit 1 heißt: 1 Photon je ms auf 100 x 100 nm
+const D = 320, S = 78, GRUND = 0.05, HELL = 0.9, BLASS = { x: 60, y: 540, s: 150, h: 0.2 }, FELD = { x: -600, y: -500, s: 1200 }, SP = 6;
 const phi = (z) => { const a = Math.abs(z), t = 1 / (1 + 0.2316419 * a), q = Math.exp(-a * a / 2) * t * (0.31938153 + t * (-0.356563782 + t * (1.781477937 + t * (-1.821255978 + t * 1.330274429)))) / Math.sqrt(2 * Math.PI); return z < 0 ? q : 1 - q; };
 /** Mittel einer Glocke der Höhe 1 über die Strecke von a bis b, denn ein Pixel misst seine ganze Fläche */
 const strecke = (a, b, m, s) => s * Math.sqrt(2 * Math.PI) * (phi((b - m) / s) - phi((a - m) / s)) / (b - a);
 const licht = (x, y) => { const g = (u, v, s) => Math.exp(-(u * u + v * v) / (2 * s * s)); return GRUND + HELL * (g(x + D / 2, y, S) + g(x - D / 2, y, S)) + BLASS.h * g(x - BLASS.x, y - BLASS.y, BLASS.s); };
+/** Das Licht als feiner Druck aus n × n Pixeln, je Größe einmal gerechnet */
+const DRUCKE = new Map(), lichtbild = (n) => { if (!DRUCKE.has(n)) { const s = FELD.s / n; DRUCKE.set(n, male(n, n, (x, y) => licht(FELD.x + (x + 0.5) * s, FELD.y + (y + 0.5) * s))); } return DRUCKE.get(n); };
+/** Grauton wie bei z.druck. Die Kamera braucht krumme Pixelgrößen, damit sie genau auf dem Licht liegt */
+const druckgrau = (v) => { const g = Math.round(22 + 230 * klemm(v, 0, 1)); return `#${[g - 2, g, g - 1].map((q) => q.toString(16).padStart(2, '0')).join('')}`; };
 /** Mittlere Helligkeit im Pixel (i, j) mit Seite a. Die Grenze zwischen i = -1 und i = 0 liegt genau zwischen den Punkten */
 const mittel = (i, j, a) => { const x = i * a, y = (j - 0.5) * a; return GRUND + HELL * (strecke(x, x + a, -D / 2, S) + strecke(x, x + a, D / 2, S)) * strecke(y, y + a, 0, S) + BLASS.h * strecke(x, x + a, BLASS.x, BLASS.s) * strecke(y, y + a, BLASS.y, BLASS.s); };
 /** Zufall je Pixel, einmal gezogen: Beim Schieben der Regler zittert nichts von allein */
@@ -36,7 +40,7 @@ export default {
     antworten: [{ t: 'Doppelt so viel Detail bei gleichem Rauschen' }, { t: 'Doppelt so viel Detail, halb so viele Photonen je Pixel' }, { t: 'Kein neues Detail, ein Viertel der Photonen je Pixel', richtig: true }],
     warum: '**Kein neues Detail.** Wie fein ein Mikroskop auflöst, bestimmt die Optik, nicht die Kamera. Kleinere Pixel helfen nur, bis zwei oder drei auf den kleinsten Abstand passen. Halbe Seite heißt ein Viertel der Fläche, also ein Viertel der Photonen. Solange das Photonenrauschen überwiegt, halbiert sich das Verhältnis von Signal zu Rauschen.',
   },
-  abb: 'Links das Licht, zwei Punkte im Abstand 320 nm. In der Mitte zählt die Kamera, rechts stehen die Zahlen aus dem orangen Rahmen. Zieh am Rahmen.',
+  abb: 'Zwei Punkte im Licht, 320 nm auseinander, und was die Kamera zählt. Die Tabelle zeigt die Zahlen aus dem gelben Rahmen. Zieh an seiner Ecke.',
   regler: [
     { id: 'a', name: 'Pixelgröße *a*', min: 40, max: 200, schritt: 10, wert: 80, einheit: 'nm' },
     { id: 't', name: 'Belichtung', min: 10, max: 2000, schritt: 1, wert: 250, einheit: 'ms', log: true },
@@ -53,9 +57,9 @@ export default {
   ]; },
   aufgabe: { text: 'Belichte höchstens 50 ms und bring das Tal zwischen den Punkten trotzdem über 3 : 1.', geschafft: (p) => p.t <= 50 && rechne(p).tal >= 3, lob: 'Etwas größere Pixel sammeln mehr Photonen. Zu große verschlucken das Tal. Am besten liegen hier etwa drei Pixel auf dem Abstand.' },
   demo: [
-    { text: 'Links ist das Licht glatt. In der Mitte misst jedes Pixel einmal, rechts bleibt davon eine Tabelle übrig.', dauer: 6, p: { a: 80, t: 250, bit: 8 } },
+    { text: 'Das Licht ist glatt. In der Kamera zählt jedes Pixel einmal, und übrig bleibt eine Tabelle aus Zahlen.', dauer: 6, p: { a: 80, t: 250, bit: 8 } },
     { text: 'Die Pixel wachsen. Sobald keine zwei mehr auf den Abstand passen, werden aus zwei Punkten einer.', dauer: 7, p: { a: 200 } },
-    { text: 'Wieder feine Pixel, aber kaum Licht: Die Zählung schwankt, der blasse Fleck vorn geht unter.', dauer: 7, p: { a: 80, t: 14 } },
+    { text: 'Wieder feine Pixel, aber kaum Licht: Die Zählung schwankt, der blasse Fleck geht darin unter.', dauer: 7, p: { a: 80, t: 14 } },
     { text: 'Viel Licht, aber nur 1 Bit: Es gibt nur noch 0 und 1. Der blasse Fleck wird zu 0, obwohl er gut belichtet war.', dauer: 7, p: { t: 2000, bit: 1 } },
   ],
   quellen: [
@@ -79,58 +83,51 @@ export default {
       antworten: ['Twice the detail at the same noise', 'Twice the detail, half the photons per pixel', 'No new detail, a quarter of the photons per pixel'],
       warum: '**No new detail.** It is the optics, not the camera, that set how finely a microscope resolves. Smaller pixels only help until two or three of them fit into the smallest distance. Half the side means a quarter of the area, so a quarter of the photons. As long as photon noise dominates, the signal-to-noise ratio is halved.',
     },
-    abb: 'On the left the light, two spots 320 nm apart. In the middle the camera counts, on the right are the numbers from the orange frame. Drag the frame.',
+    abb: 'Two spots of light, 320 nm apart, and what the camera counts. The table shows the numbers from the yellow frame. Drag its corner.',
     regler: { a: { name: 'Pixel size *a*' }, t: { name: 'Exposure' }, bit: { name: 'Bit depth *b*', einheit: 'bit' } },
     aufgabe: { text: 'Expose for 50 ms at most and still bring the dip between the spots above 3 : 1.', lob: 'Slightly larger pixels collect more photons. Too large ones swallow the dip. The best choice here is about three pixels per gap.' },
     demo: [
-      'On the left the light is smooth. In the middle each pixel measures once, on the right a table is all that remains.',
+      'The light is smooth. In the camera each pixel counts once, and all that remains is a table of numbers.',
       'The pixels grow. As soon as two of them no longer fit into the gap, two spots become one.',
-      'Fine pixels again, but hardly any light: the count varies, and the faint spot in front drowns.',
+      'Fine pixels again, but hardly any light: the count varies, and the faint spot drowns in it.',
       'Plenty of light, but only 1 bit: nothing but 0 and 1. The faint spot turns into 0 although it was well exposed.',
     ],
   },
   szene(k, p) {
-    const M = 0.0054, H = 3.3, Z = -1.3, XL = -6.7, XP = 0.1, XT = 6.9, KIPP = 0.62, BT = 6, HT = BT * ZE / SP, B = (FELD.l + FELD.r) * M, T = (FELD.h + FELD.v) * M;
-    // nm nach Bühne: die Mitte zwischen den Punkten liegt etwas links und hinten im Feld
-    const nach = (x0, x, y) => [x0 + (x - VERS.x) * M, Z + (y - VERS.y) * M];
-    // Papierfarbe statt Grau: das Licht ist noch keine Zahl. Kleine Werte, dafür große Höhe
-    const berg = k.zeige(k.f.gebirge(B, T, H * 50, { marke: 0, nx: 88, nz: 104, linien: 22 })); berg.position.set(XL, 0.02, Z); berg.setze((x, z) => licht(x * B / 2 / M + VERS.x, z * T / 2 / M + VERS.y) / 50);
-    const reliefs = new Map(); let jetzt = null;
-    /** Je Pixelgröße ein eigenes Relief, gebaut beim ersten Gebrauch */
-    const relief = (g) => {
-      if (!reliefs.has(g)) {
-        const l = Math.floor(FELD.l / g), r = Math.floor(FELD.r / g), h = Math.floor(FELD.h / g - 0.5), v = Math.floor(FELD.v / g - 0.5), nx = l + r, ny = h + v + 1, m = k.zeige(k.m.saeulen(nx, ny, { b: nx * g * M, t: ny * g * M, luecke: 0.03 }));
-        const [x, z] = nach(XP, (r - l) / 2 * g, (v - h) / 2 * g); m.position.set(x, 0, z); m.i0 = -l; m.j0 = -h; m.seite = g; reliefs.set(g, m);
-      }
-      return reliefs.get(g);
-    };
-    let q = null, tafel = null; const hoch = (g) => g / q.stufen * q.voll / q.N;
-    const karte = k.f.karte(BT, HT, (g, W, HO, stil) => {
-      if (!q) return; const r = 9, c = (W - 2 * r) / SP; g.textAlign = 'center'; g.textBaseline = 'middle'; g.translate(r, r);
-      for (let y = 0; y < ZE; y++) for (let x = 0; x < SP; x++) {
-        const w = tafel[y * SP + x], v = klemm(hoch(w), 0, 1), s = Math.round(255 * v); g.fillStyle = `rgb(${s},${s},${s})`; g.fillRect(x * c, y * c, c, c);
-        g.strokeStyle = 'rgba(128,128,128,.6)'; g.lineWidth = 2; g.strokeRect(x * c, y * c, c, c);
-        g.fillStyle = v > 0.47 ? '#12141b' : '#f7f5ee'; g.font = `600 ${c * (w > 999 ? 0.37 : 0.46)}px "STIX Buch", serif`; g.fillText(String(w), (x + 0.5) * c, (y + 0.54) * c);
-      }
-      g.translate(-r, -r); g.strokeStyle = stil.marke('frage'); g.lineWidth = 10; g.strokeRect(5, 5, W - 10, HO - 10);
-    });
-    const brett = k.zeige(k.t.gruppe(k.t.quader(BT + 0.24, HT + 0.24, 0.16, { px: 1.8 }), karte)); karte.position.z = 0.1; brett.rotation.x = -KIPP; brett.position.set(XT, HT / 2 * Math.cos(KIPP) + 0.2, Z - 0.6);
-    const ecke = (u, v) => [XT + u * BT / 2, brett.position.y + v * HT / 2 * Math.cos(KIPP) + 0.12 * Math.sin(KIPP), brett.position.z - v * HT / 2 * Math.sin(KIPP) + 0.12 * Math.cos(KIPP)];
-    const leer = () => [0, 0, 0], rahmen = k.zeige(k.f.faden(Array.from({ length: 4 * (SP + ZE) + 1 }, leer), { marke: 'frage', px: 3.2 })), lupe = k.zeige(k.f.faeden([[leer(), leer()], [leer(), leer()]], { marke: 'frage', px: 1.8, alpha: 0.75 }));
-    const [px, pz] = nach(XL, -D / 2, 0), [bx, bz] = nach(XL, BLASS.x, BLASS.y); let kante = [0, 0, 0];
-    k.schild(sag('Licht', 'Light'), [px, H * 0.97, pz], { dx: -26, dy: -52 }); k.schild(sag('blasser Fleck', 'faint spot'), [bx, 0.6, bz], { dx: 0, dy: 58, handy: false });
-    k.schild(sag('Kamera', 'Camera'), [XP - 2.2, 0.15, Z - T / 2 + 0.3], { dx: 0, dy: -48 }); k.schild(sag('Tabelle', 'Table'), ecke(0, 1), { dx: 0, dy: -34 });
-    k.griff('a', () => kante, { richtung: [1, 0, 0], proEinheit: 1 / (3 * M) });
     return {
-      neu() {
-        q = rechne(p); const m = relief(q.a), a = q.a; if (jetzt && jetzt !== m) jetzt.visible = false; jetzt = m; m.visible = true;
-        const w = new Float32Array(m.nx * m.ny); m.setze((x, y, i) => { w[i] = q.wert(x + m.i0, y + m.j0); const v = hoch(w[i]); return { h: 0.03 + Math.min(v, 2.2) * H, grau: klemm(v, 0, 1) }; });
-        tafel = Array.from({ length: SP * ZE }, (_, i) => w[(Math.floor(i / SP) - 2 - m.j0) * m.nx + (i % SP) - 3 - m.i0]); karte.neu();
-        // Der Rahmen legt sich als Zaun über die Säulen: je Randpixel eine Stufe auf der höheren der beiden Seiten
-        const oben = (i, j) => { const x = i - m.i0, y = j - m.j0; return x < 0 || y < 0 || x >= m.nx || y >= m.ny ? 0 : m.hoehe(x, y); }, zug = [];
-        const seite = (n, i, j, di, dj, ai, aj) => { for (let s = 0; s < n; s++) { const u = i + di * s, v = j + dj * s, h = Math.max(oben(u, v), oben(u + ai, v + aj)) + 0.06; for (const t of [0, 1]) { const [x, z] = nach(XP, (u + (ai ? (ai > 0 ? 1 : 0) : di > 0 ? t : 1 - t)) * a, (v - 0.5 + (aj ? (aj > 0 ? 1 : 0) : dj > 0 ? t : 1 - t)) * a); zug.push([x, h, z]); } } };
-        seite(SP, -3, -2, 1, 0, 0, -1); seite(ZE, 2, -2, 0, 1, 1, 0); seite(SP, 2, 2, -1, 0, 0, 1); seite(ZE, -3, 2, 0, -1, -1, 0); rahmen.setze([...zug, zug[0]]);
-        lupe.setze([[zug[2 * SP], ecke(-1, 1)], [zug[2 * (SP + ZE) - 1], ecke(-1, -1)]]); const [x, , z] = zug[2 * SP + ZE]; kante = [x + 0.5, zug[2 * SP + 2][1], z];
+      male(z) {
+        const h = z.hoch, eng = !h && z.u < 20, r = rechne(p), { a, stufen } = r, b = h ? 9.1 : eng ? 7.6 : 9.2, y0 = 1.5, e = z.u * z.dpr, q = Math.ceil(b * e / 200), n = Math.floor(b * e / q + 1e-6);
+        const f = z.druck(lichtbild(n), { x: h || eng ? 0.6 : 0.8, y: y0, b, titel: sag('Das Licht', 'The light'), gitter: false }), c = z.leer(n, n, { x: h ? 10.3 : eng ? 9 : 11, y: y0, b, titel: sag('Die Kamera', 'The camera') });
+        // nm nach Matte, für beide Bilder gleich: Was zum selben Ort gehört, liegt auf gleicher Höhe
+        const m = f.b / FELD.s, X = (g, v) => g.x + (v - FELD.x) * m, Y = (v) => f.y + (v - FELD.y) * m;
+        // Kamera: Randpixel schneidet der Ausschnitt ab
+        const i0 = Math.floor(FELD.x / a), j0 = Math.floor(FELD.y / a + 0.5), nx = Math.ceil((FELD.x + FELD.s) / a) - i0, ny = Math.ceil((FELD.y + FELD.s) / a + 0.5) - j0, s = a * m, g = { x: X(c, i0 * a), y: Y((j0 - 0.5) * a), s, nx, ny, b: nx * s, h: ny * s };
+        const wert = Array.from({ length: nx * ny }, (_, i) => r.wert(i % nx + i0, Math.floor(i / nx) + j0)), hier = (i, j) => wert[(j - j0) * nx + i - i0], ganz = (v) => Math.round(v * e) / e, { g: stift, u } = z;
+        stift.save(); stift.beginPath(); stift.rect(c.x * u, c.y * u, c.b * u, c.h * u); stift.clip(); z.toene(g, (i) => [druckgrau(wert[i] / stufen), 1]);
+        for (let i = 1; i < nx; i++) z.rechteck(ganz(g.x + i * s), c.y, 1 / e, c.h, { hebung: 0, deck: 0.5 }); for (let j = 1; j < ny; j++) z.rechteck(c.x, ganz(g.y + j * s), c.b, 1 / e, { hebung: 0, deck: 0.5 }); stift.restore();
+        // Maß und blasser Fleck im Licht
+        const my = Y(-250); z.linie([[X(f, -D / 2), my], [X(f, D / 2), my]], { px: 1.5 }); for (const x of [-D / 2, D / 2]) z.linie([[X(f, x), my - 0.25], [X(f, x), my + 0.25]], { px: 1.5 }); z.text(`${D} nm`, X(f, 0), my - 0.4, { px: 13.5, an: 'mitte', gewicht: 600 });
+        z.text(sag('blasser Fleck', 'faint spot'), X(f, -570), Y(BLASS.y) + 5 / u, { px: 13.5, max: 5 });
+        // Schnitt durch beide Punkte, genau unter jedem Bild: links glatt, rechts als Treppe
+        const yS = f.y + f.h + (h ? 1.55 : 1.7), hS = h ? 4.1 : eng ? 8.4 : 6.4, kopf = Math.max(1, r.N / r.voll), H = (v) => yS + hS - 0.18 - (hS - 0.36) * v / kopf; // 1 = Vollausschlag, das Licht selbst kann darüber liegen
+        for (const g2 of [f, c]) { for (const [x, v] of [[g2.x, -1], [g2.x + g2.b, 1]]) z.linie([[x + 0.18 * v, Y(0)], [x - 1.1 * v, Y(0)]], { farbe: 'tinte', strich: true, saum: 'papier' }); z.rechteck(g2.x - 0.18, yS, g2.b + 0.36, hS); }
+        z.text(eng ? sag('Der Schnitt', 'The section') : sag('Schnitt durch beide Punkte', 'Section through both spots'), f.x - 0.18, yS - 7 / u, { gewicht: 700, max: f.b }); z.text(eng ? sag('Gezählt', 'Counted') : sag('Derselbe Schnitt, gezählt', 'The same section, counted'), c.x - 0.18, yS - 7 / u, { gewicht: 700, max: c.b });
+        for (let v = 1; v <= stufen; v++) if (stufen < 16 || v === stufen) z.linie([[c.x, H(v / stufen)], [c.x + c.b, H(v / stufen)]], { farbe: 'linie', px: 1 });
+        const treppe = [], rand = (x) => klemm(x, c.x, c.x + c.b); for (let i = 0; i < nx; i++) for (const t of [i, i + 1]) treppe.push([rand(g.x + t * s), H(hier(i + i0, 0) / stufen)]); z.stueck([[c.x, H(0)], ...treppe, [c.x + c.b, H(0)]], { farbe: '#8d9691', hebung: 0 });
+        const profil = (g2, w) => Array.from({ length: 121 }, (_, i) => { const x = FELD.x + FELD.s * i / 120; return [X(g2, x), H(w(licht(x, 0)))]; });
+        z.linie(profil(f, (v) => v * kopf / 1.15), { farbe: 'tinte', px: 2.4 }); z.linie(profil(c, (v) => v * r.N / r.voll), { farbe: 'tinte', px: 2.4 });
+        // Die Tabelle: 6 x 5 Pixel aus dem gelben Rahmen, auf kleinen Fenstern nur 3 Zeilen, damit die Zahlen groß genug bleiben
+        const ZE = h || eng ? 3 : 5, tb = h ? 10.6 : eng ? 11.8 : 7.8, tx = h ? 8.9 : eng ? 17.8 : 21.6, tafel = { b: SP, h: ZE, d: Array.from({ length: SP * ZE }, (_, i) => hier(i % SP - 3, Math.floor(i / SP) - (ZE - 1) / 2)) };
+        let ty = h ? 18 : y0, t = z.feld(SP, ZE, { x: tx, y: ty, b: tb }); if (!h) { ty += f.y - t.y; t = z.feld(SP, ZE, { x: tx, y: ty, b: tb }); }
+        if (!h) for (const v of [-1, 1]) z.linie([[X(c, 3 * a), Y(ZE / 2 * a * v)], [t.x, v < 0 ? t.y : t.y + t.h]], { farbe: 'frage', px: 2, saum: true });
+        z.rahmen(g, -0.5 - i0, -j0, SP, { m: ZE }); z.druck(tafel, { x: tx, y: ty, b: tb, max: stufen, titel: sag('Die Tabelle', 'The table') }); tafel.d.forEach((v, i) => { const [x, y] = t.mitte(i % SP, Math.floor(i / SP)), px = klemm(t.s * u * 0.42, 9, 17); z.text(String(v), x, y + px * 0.35 / u, { px, an: 'mitte', gewicht: 600, max: t.s * 0.95, farbe: v / stufen < 0.5 ? 'papier' : 'tinte' }); }); z.rahmen(t, 2.5, (ZE - 1) / 2, SP, { m: ZE });
+        // Graustufen auf derselben Höhenachse wie der Schnitt. Jede reicht so weit, wie auf sie gerundet wird, über dem Vollausschlag bleibt es weiß
+        const xg = h ? 0.6 : tx, og = h ? t.y : yS + 0.18, hg = h ? t.h : hS - 0.36, bg = 2.6, L = (v) => og + hg * (1 - v / stufen / kopf), feld = Math.min(stufen, 63), halb = stufen / feld / 2; z.rechteck(xg - 0.18, og - 0.18, bg + 0.36, hg + 0.36);
+        for (let i = 0; i <= feld; i++) { const w = i / feld * stufen, o = i === feld ? og : L(w + halb), un = L(Math.max(0, w - halb)); z.rechteck(xg, ganz(o), bg, ganz(un) - ganz(o), { farbe: druckgrau(w / stufen), hebung: 0 }); if (stufen < 8) z.text(String(i), xg + bg / 2, (o + un) / 2 + 5 / u, { an: 'mitte', gewicht: 700, farbe: w / stufen < 0.5 ? 'papier' : 'tinte' }); }
+        z.text(sag(`${stufen + 1} Stufen`, `${stufen + 1} levels`), xg - 0.18, og - 0.18 - 7 / u, { gewicht: 700 });
+        for (const [v, y] of [[stufen, Math.min(L(stufen) + 12 / u, og + hg - 56 / u)], [0, og + hg - 18 / u]]) { if (stufen >= 8) z.text(String(v), xg + bg + 0.45, y, { gewicht: 700 }); z.text(`${fest(v ? r.voll : 0, 0)} ${sag('Photonen', 'photons')}`, xg + bg + 0.45, y + 18 / u, { px: 13.5, deck: 0.86 }); }
+        // Der Griff hängt knapp unter der Ecke, sonst verdeckt er bei kleinen Pixeln den halben Rahmen
+        k.griff('a', Math.min(X(c, 3 * a), z.B - 15 / u), Y(ZE / 2 * a) + 11 / u, { proEinheit: 1 / (3 * m) });
       },
     };
   },

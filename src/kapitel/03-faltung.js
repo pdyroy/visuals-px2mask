@@ -49,7 +49,7 @@ export default {
     { name: sag('Summe der Gewichte', 'Sum of weights'), wert: fest(summe(KERNEL[p.kernel].d), 0) },
   ]; },
   rechnung: (p) => [weg(p)],
-  aufgabe: { text: 'Finde mit dem Kantenkernel eine der Stellen mit dem stärksten Ausschlag.', geschafft: (p) => p.kernel === 'kante' && Math.abs(lies(p).aus) > 0.93 * HOCH, lob: 'Gefunden, am Rand einer Zelle. In gleichmäßigen Flächen heben sich die Gewichte auf, nur an senkrechten Kanten bleibt etwas übrig.' },
+  aufgabe: { text: 'Finde mit dem Kantenkernel eine der Stellen mit dem stärksten Ausschlag.', geschafft: (p) => p.kernel === 'kante' && Math.abs(lies(p).aus) > 0.93 * HOCH, lob: 'Gefunden, am Rand einer Zelle. In gleichmäßigen Flächen heben sich die Gewichte auf, an senkrechten Kanten nicht.' },
   demo: [
     { text: 'Neun Pixel hinein, einer heraus. Der Mittelwertkernel zählt alle Nachbarn gleich.', dauer: 5, p: { kernel: 'mittel', x: 3, y: 5 } },
     { text: 'Der Kernel wandert, jede Lage liefert ein Pixel. Das Rauschen wird schwächer, Kanten werden weich.', dauer: 6, p: { x: 10 } },
@@ -77,7 +77,7 @@ export default {
     },
     abb: 'Image at the top left, result at the top right. Below, the sum for one pixel. Drag the yellow frame across the image.',
     regler: { kernel: { name: 'Kernel', wahl: { mittel: 'Mean', scharf: 'Sharpen', kante: 'Edge' } }, x: { name: 'Column *x*' }, y: { name: 'Row *y*' } },
-    aufgabe: { text: 'Use the edge kernel to find one of the spots with the strongest response.', lob: 'Found it, at the rim of a cell. In even areas the weights cancel out, only vertical edges leave something behind.' },
+    aufgabe: { text: 'Use the edge kernel to find one of the spots with the strongest response.', lob: 'Found it, at the rim of a cell. In even areas the weights cancel out, at vertical edges they do not.' },
     demo: [
       'Nine pixels in, one out. The mean kernel counts all neighbours equally.',
       'The kernel moves, each position gives one pixel. Noise fades, edges turn soft.',
@@ -89,19 +89,25 @@ export default {
     const drei = (l) => ({ b: 3, h: 3, d: Float32Array.from(l) }), g = { mittel: () => '1/9', kante: (v) => (v ? `${v < 0 ? '−' : ''}${Math.abs(v) > 0.3 ? '1/2' : '1/4'}` : '0'), scharf: (v) => (v < 0 ? `−${-v}` : String(v)) };
     return {
       male(z) {
-        const { x, y, i, aus, teile } = lies(p), h = z.hoch, kr = KERNEL[p.kernel], kante = p.kernel === 'kante', w = Math.max(...kr.d.map(Math.abs)), setze = (u, v) => { k.setze('x', u + 1); k.setze('y', v + 1); };
-        const ein = z.druck(BILD, { x: h ? 0.5 : 1, y: 1.5, b: h ? 9 : 11.5, titel: sag('Bild', 'Image') }), raus = z.druck(ERGEBNIS[p.kernel], { x: h ? 10.5 : 17.5, y: 1.5, b: h ? 9 : 11.5, titel: sag('Ergebnis', 'Result'), min: kante ? -HOCH : 0, max: kante ? HOCH : 1 });
-        const b = h ? 4.6 : 4.2, yr = h ? 13.4 : 15, xs = h ? [0.7, 7.7, 14.7] : [2.6, 9.4, 16.2], ym = yr + b / 2 + 0.3, summeX = h ? 15.8 : 25.2, summeY = h ? 20 : yr + 0.9, px = h ? 13 : 15;
+        const { x, y, i, aus, teile } = lies(p), h = z.hoch, eng = !h && z.u < 20, kr = KERNEL[p.kernel], kante = p.kernel === 'kante', w = Math.max(...kr.d.map(Math.abs)), setze = (u, v) => { k.setze('x', u + 1); k.setze('y', v + 1); };
+        const ein = z.druck(BILD, { x: h ? 0.5 : 1, y: 1.5, b: h ? 9 : eng ? 9.2 : 11.5, titel: sag('Bild', 'Image') }), raus = z.druck(ERGEBNIS[p.kernel], { x: h ? 10.5 : 17.5, y: 1.5, b: h ? 9 : eng ? 9.2 : 11.5, titel: sag('Ergebnis', 'Result'), min: kante ? -HOCH : 0, max: kante ? HOCH : 1 });
+        // Auf kleinen Fenstern bekommen die Tabellen mehr Platz, damit die Zahlen lesbar bleiben
+        const b = h ? 5.6 : eng ? 6.4 : 4.6, yr = h ? 13.2 : eng ? 13.2 : 14.9, xs = h ? [0.6, 7.2, 13.8] : eng ? [0.6, 8.7, 16.8] : [1.8, 8.8, 15.8], ym = yr + b / 2 + 0.3, summeX = h ? 15.4 : eng ? 25.6 : 25.2, summeY = h ? 20.5 : yr + b / 2 - 1.3, px = h || eng ? 13 : 15;
+        // Fenster am Rand abgeschnitten: Was außerhalb läge, wird gespiegelt
+        const li = Math.max(0, x - 1), re = Math.min(N - 1, x + 1), ob = Math.max(0, y - 1), un = Math.min(N - 1, y + 1), n = re - li + 1, m = un - ob + 1;
         // Weg der Zahlen: Fenster, Ausschnitt, Gewichte, Produkte, Summe, Ergebnispixel
-        const [fx, fy] = ein.mitte(x, y), [ax, ay] = raus.mitte(x, y);
-        z.pfeil([fx, fy + 1.5 * ein.s], [xs[0] + b / 2 + (h ? 0 : 0.9), yr - 1.05], { farbe: 'frage', px: 3, saum: true, bogen: 0.06 });
+        const [fx] = ein.mitte(x, y), [ax, ay] = raus.mitte(x, y);
+        z.pfeil([fx, ein.y + (un + 1) * ein.s], [xs[0] + b / 2, yr - 0.33 - 22 / z.u], { farbe: 'frage', px: 3, saum: true, bogen: 0.06 });
         const a = z.druck(drei(teile.map((q) => q.wert)), { x: xs[0], y: yr, b, titel: sag('Ausschnitt', 'Window') }), c = z.druck(drei(kr.d), { x: xs[1], y: yr, b, titel: sag('Gewichte', 'Weights'), min: -w, max: w }), e = z.druck(drei(teile.map((q) => q.wert * q.gewicht)), { x: xs[2], y: yr, b, titel: sag('Produkte', 'Products'), min: kante ? -0.5 : p.kernel === 'mittel' ? 0 : -1, max: kante ? 0.5 : p.kernel === 'mittel' ? 0.16 : 4 });
-        z.zahlen(a, drei(teile.map((q) => q.wert)), (v) => fest(v, 2), { px }); z.zahlen(c, drei(kr.d), g[p.kernel], { px, min: -w, max: w }); z.zahlen(e, drei(teile.map((q) => q.wert * q.gewicht)), (v) => fest(Math.abs(v) < 0.005 ? 0 : v, 2), { px, min: kante ? -0.5 : p.kernel === 'mittel' ? 0 : -1, max: kante ? 0.5 : p.kernel === 'mittel' ? 0.16 : 4 });
-        z.text('×', (xs[0] + b + xs[1]) / 2, ym, { px: 30, an: 'mitte', gewicht: 700 }); z.text('=', (xs[1] + b + xs[2]) / 2, ym, { px: 30, an: 'mitte', gewicht: 700 });
-        if (h) z.pfeil([summeX + 1.2, yr + b + 0.3], [summeX + 1.2, summeY - 0.3], { px: 3 }); else z.pfeil([summeX + 1.2, summeY - 0.2], [ax, ay + 0.5 * raus.s + 0.1], { farbe: 'frage', px: 3, saum: true, bogen: -0.04 });
-        const s = z.druck({ b: 1, h: 1, d: [aus] }, { x: summeX, y: summeY, b: 2.4, unten: h ? '' : sag('Summe', 'Sum'), min: kante ? -HOCH : 0, max: kante ? HOCH : 1, rand: 0.12 }); z.zahlen(s, { b: 1, h: 1, d: [aus] }, (v) => z2(v), { px: 16, min: kante ? -HOCH : 0, max: kante ? HOCH : 1 });
-        if (h) z.text(sag('Summe, ein Pixel im Ergebnis', 'Sum, one pixel of the result'), summeX - 0.7, summeY + 1.5, { an: 'rechts', gewicht: 700 }); else z.text('=', (xs[2] + b + summeX) / 2, ym, { px: 30, an: 'mitte', gewicht: 700 }); z.rahmen(s, 0, 0, 1);
-        z.rahmen(ein, x, y, 3); z.rahmen(a, 1, 1, 3); z.rahmen(raus, x, y, 1); z.zeig(ein, setze); z.zeig(raus, setze);
+        // Wie z.zahlen, nur bis fast an den Rand des Feldes: Sonst schrumpft jede Zahl mit Minuszeichen unter 12 Punkte
+        const zahlen = (f, l, text, min, max) => l.forEach((v, j) => { const [u, o] = f.mitte(j % 3, Math.floor(j / 3)); z.text(text(v), u, o + px * 0.35 / z.u, { px, an: 'mitte', gewicht: 600, max: f.s * 0.97, farbe: (v - min) / (max - min) < 0.5 ? 'papier' : 'tinte' }); });
+        zahlen(a, teile.map((q) => q.wert), z2, 0, 1); zahlen(c, Array.from(kr.d), g[p.kernel], -w, w); zahlen(e, teile.map((q) => q.wert * q.gewicht), z2, kante ? -0.5 : p.kernel === 'mittel' ? 0 : -1, kante ? 0.5 : p.kernel === 'mittel' ? 0.16 : 4);
+        if (n < 3 || m < 3) { const t = sag('Am Rand wird gespiegelt.', 'Mirrored at the border.'); if (h) z.text(t, xs[0] - 0.18, yr + b + 0.18 + 18 / z.u, { px: 13.5 }); else z.absatz(t, ein.x + ein.b + 0.8, 2.3, raus.x - ein.x - ein.b - 1.4); }
+        z.text('×', (xs[0] + b + xs[1]) / 2, ym, { px: h ? 24 : 30, an: 'mitte', gewicht: 700 }); z.text('=', (xs[1] + b + xs[2]) / 2, ym, { px: h ? 24 : 30, an: 'mitte', gewicht: 700 });
+        if (h) z.pfeil([summeX + 1.3, yr + b + 0.35], [summeX + 1.3, summeY - 0.45], { px: 3 }); else z.pfeil([summeX + 1.3, summeY - 0.2], [ax, ay + 0.5 * raus.s + 0.1], { farbe: 'frage', px: 3, saum: true, bogen: -0.04 });
+        const s = z.druck({ b: 1, h: 1, d: [aus] }, { x: summeX, y: summeY, b: 2.6, unten: h ? '' : sag('Summe', 'Sum'), min: kante ? -HOCH : 0, max: kante ? HOCH : 1, rand: 0.12 }); z.zahlen(s, { b: 1, h: 1, d: [aus] }, (v) => z2(v), { px: 16, min: kante ? -HOCH : 0, max: kante ? HOCH : 1 });
+        if (h) z.text(sag('Summe, ein Pixel im Ergebnis', 'Sum, one pixel of the result'), summeX - 0.7, summeY + 1.5, { an: 'rechts', gewicht: 700 }); else z.text('=', (xs[2] + b + summeX) / 2, ym, { px: h ? 24 : 30, an: 'mitte', gewicht: 700 }); z.rahmen(s, 0, 0, 1);
+        z.rahmen(ein, (li + re) / 2, (ob + un) / 2, n, { m }); z.rahmen(a, 1, 1, 3); z.rahmen(raus, x, y, 1); z.zeig(ein, setze); z.zeig(raus, setze);
       },
     };
   },

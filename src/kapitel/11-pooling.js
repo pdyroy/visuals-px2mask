@@ -1,8 +1,8 @@
-// Pooling: zwei Zellen mit schmaler Fuge, dreimal halbiert. Die Farbe zeigt, ob die Karte noch zwei Zellen kennt oder nur noch eine
+// Pooling: zwei Zellen mit schmaler Fuge, dreimal halbiert und gleich groß gezeichnet. Die Farbe zeigt, ob die Karte noch zwei Zellen kennt, die Lupe darunter, welcher Wert aus einem Block übrig bleibt
 import { male, wende, komponenten, zufall, normal, fest, klemm } from '../rechnen.js';
 import { sag } from '../sprache.js';
 
-const N = 32, STUFEN = [1, 2, 4, 8], FARBEN = [2, 4], HELL = 0.8, DUNKEL = 0.1, GRENZE = 0.5;
+const N = 32, STUFEN = [1, 2, 4, 8], FARBEN = [1, 2], HELL = 0.8, DUNKEL = 0.1, GRENZE = 0.5;
 const rnd = zufall(4), RAUSCHEN = Array.from({ length: N * N }, () => 0.025 * normal(rnd));
 const BLOCK = { max: (l) => Math.max(...l), mittel: (l) => l.reduce((a, b) => a + b, 0) / l.length };
 /** Ein Oval, das eine dunkle Fuge von g Pixeln ab Spalte x in zwei Zellen teilt */
@@ -13,15 +13,14 @@ let merk = { s: '' };
 function rechne(p) {
   const g = Math.round(p.g), x0 = Math.round(p.x), s = `${g}|${x0}|${p.art}`; if (merk.s === s) return merk;
   const bild = zeichne(g, x0), karten = [bild]; for (let i = 1; i < 4; i++) karten.push(p.art === 'dehnung' ? bild : halbiere(karten[i - 1], p.art));
-  const zellen = karten.map((k) => { const c = komponenten(wende(k, (v) => (v >= GRENZE ? 1 : 0), Uint8Array), 4), links = Array(c.n + 1).fill(N); c.marken.d.forEach((m, i) => { links[m] = Math.min(links[m], i % k.b); }); const folge = links.map((_, m) => m).slice(1).sort((a, b) => links[a] - links[b]); return { n: c.n, d: c.marken.d.map((m) => (m ? FARBEN[folge.indexOf(m)] ?? 7 : 0)) }; });
+  const zellen = karten.map((k) => { const c = komponenten(wende(k, (v) => (v >= GRENZE ? 1 : 0), Uint8Array), 4), links = Array(c.n + 1).fill(N); c.marken.d.forEach((m, i) => { links[m] = Math.min(links[m], i % k.b); }); const folge = links.map((_, m) => m).slice(1).sort((a, b) => links[a] - links[b]); return { b: k.b, h: k.h, n: c.n, d: c.marken.d.map((m) => (m ? FARBEN[folge.indexOf(m)] ?? 7 : 0)) }; });
   return merk = { s, g, x0, karten, zellen };
 }
-/** Anteil der Lagen, in denen eine Fuge der Breite g nach Verkleinerung um S sichtbar bleibt: alle Lagen im Block abzählen */
-function anteil(g, S, art) {
-  if (art === 'dehnung') return g >= 1 ? 1 : 0; let n = 0;
-  for (let o = 0; o < S; o++) { let da = false; for (let b = 0; b * S < o + g && !da; b++) { const dunkel = Math.max(0, Math.min(o + g, (b + 1) * S) - Math.max(o, b * S)) / S; da = art === 'max' ? dunkel === 1 : HELL - (HELL - DUNKEL) * dunkel < GRENZE; } if (da) n++; }
-  return n / S;
-}
+/** Alle Lagen einer g Pixel breiten Fuge im Block der Seite S: true, wo sie nach dem Verkleinern noch sichtbar ist */
+const lagen = (g, S, art) => Array.from({ length: S }, (_, o) => {
+  if (art === 'dehnung') return g >= 1;
+  for (let b = 0; b * S < o + g; b++) { const dunkel = Math.max(0, Math.min(o + g, (b + 1) * S) - Math.max(o, b * S)) / S; if (art === 'max' ? dunkel === 1 : HELL - (HELL - DUNKEL) * dunkel < GRENZE) return true; } return false;
+});
 const sieht = (S, art) => (art === 'dehnung' ? 2 * S + 1 : 3 * S), getrennt = (p) => rechne(p).zellen.filter((z) => z.n === 2).length;
 
 export default {
@@ -40,7 +39,7 @@ export default {
     antworten: [{ t: 'Eine graue Fuge, halb so dunkel' }, { t: 'Nichts, sie verschwindet immer', richtig: true }, { t: 'Es kommt auf ihre Spalte an' }],
     warum: '**Nichts.** In jedem 2 × 2 Block liegt neben der Fuge mindestens ein heller Pixel, und der gewinnt. Grau würde sie beim Mittelwert. Auf die Spalte kommt es erst bei 2 Pixeln Breite an: Füllt die Fuge genau einen Block, bleibt sie, liegt sie auf zwei Blöcken, ist sie weg. Sicher ist sie ab 3 Pixeln.',
   },
-  abb: 'Jede Stufe halbiert die Karte, nur Dehnung nicht. Farbe zählt Zellen, Orange ist ein 3 × 3 Kernel. Tafel: wie oft die Fuge übersteht, alle Lagen gezählt.',
+  abb: 'Jede Stufe halbiert die Karte, nur Dehnung nicht. Jede Farbe ist eine gefundene Zelle. Unten die Werte im gelben Rahmen. Zieh an der Fuge.',
   regler: [
     { id: 'art', name: 'Verfahren', art: 'wahl', wahl: [['max', 'Maximum'], ['mittel', 'Mittelwert'], ['dehnung', 'Dehnung']], wert: 'max' },
     { id: 'g', name: 'Breite der Fuge *g*', min: 0, max: 10, schritt: 1, wert: 2, einheit: 'px' },
@@ -48,8 +47,8 @@ export default {
   ],
   werte: (p) => { const q = rechne(p); return [
     { name: sag('Zellen je Stufe', 'Cells per level'), wert: q.zellen.map((z) => z.n).join(', ') },
-    { name: sag('Kernel sieht oben', 'Kernel sees at top'), wert: `${sieht(8, p.art)} px` },
-    { name: sag('Werte oben', 'Values at top'), wert: fest(p.art === 'dehnung' ? N * N : N * N / 64, 0) },
+    { name: sag('Reichweite zuletzt', 'Reach in last map'), wert: `${sieht(8, p.art)} px` },
+    { name: sag('Werte zuletzt', 'Values in last map'), wert: fest(p.art === 'dehnung' ? N * N : N * N / 64, 0) },
   ]; },
   rechnung: (p) => {
     const g = Math.round(p.g), z = (v) => fest(v, 2), pro = (v) => `${fest(100 * v, 0)} %`;
@@ -83,7 +82,7 @@ export default {
       antworten: ['A grey gap, half as dark', 'Nothing, it always vanishes', 'It depends on its column'],
       warum: '**Nothing.** In each 2 × 2 block there is at least one bright pixel next to the gap, and it wins. Averaging would turn the gap grey. The column only matters at a width of 2 pixels: if the gap fills exactly one block it stays, if it lies across two blocks it is gone. From 3 pixels on it is safe.',
     },
-    abb: 'Each step halves the map, except with dilation. Colour counts cells, orange is a 3 × 3 kernel. Card: how often the gap survives over all positions.',
+    abb: 'Each step halves the map, except with dilation. Each colour is one cell found. Below, the values in the yellow frame. Drag the gap.',
     regler: { art: { name: 'Method', wahl: { max: 'Maximum', mittel: 'Average', dehnung: 'Dilation' } }, g: { name: 'Gap width *g*' }, x: { name: 'Gap from column' } },
     aufgabe: { text: 'Use the maximum and keep the two cells separate on all four levels.', lob: 'The gap now fills a whole block 8 pixels wide. To be safe in every position it needs 15 pixels, after the four halvings of the 2015 U-Net even 31.' },
     demo: [
@@ -94,41 +93,47 @@ export default {
     ],
     quellen: ['CS231n (Stanford): Pooling Layer', 'Yu & Koltun 2016: Dilated Convolutions'],
   },
-  szene(k, p) {
-    // Treppe: jede Stufe ein Sockel, darauf die Karte in Originalgröße
-    const G = 4.75, F = G / N, H = 1.5, ORTE = STUFEN.map((_, i) => ({ x: -7.5 + i * 5, y: 0.45 + i * 0.7, z: 0.65 - i * 1.1 }));
-    ORTE.forEach((o) => { const s = k.zeige(k.t.quader(G + 0.16, o.y, G + 0.16, { px: 1.6 })); s.position.set(o.x, o.y / 2, o.z); });
-    const relief = (n, i) => { const r = k.zeige(k.m.saeulen(n, n, { b: G, t: G, luecke: n > 16 ? 0 : 0.03 })); r.position.set(ORTE[i].x, ORTE[i].y, ORTE[i].z); return r; };
-    const grob = STUFEN.map((S, i) => relief(N / S, i)), fein = STUFEN.map((_, i) => (i ? relief(N, i) : grob[0]));
-    const rahmen = STUFEN.map(() => k.zeige(k.f.faden(Array.from({ length: 5 }, () => [0, 0, 0]), { marke: 'frage', px: 3 }))), spitzen = k.zeige(k.f.punkte(36, { px: 5 }));
-    for (const m of [...rahmen, spitzen]) m.material.uniforms.uDunkel = { value: 0 }; // bleibt auch im dunklen Raum deckend orange, sonst überstrahlt es auf hellen Flächen zu Weiß
-    const KB = 7.4, KH = 3.5, karte = k.zeige(k.f.karte(KB, KH, (g, B, HH, stil) => {
-      const L = B * 0.13, R = B * 0.73, U = HH * 0.76, O = HH * 0.27, gross = B / 16, X = (v) => L + (R - L) * v / 16, Y = (v) => U - (U - O) * v;
-      g.font = `${gross}px "STIX Buch", serif`; g.textBaseline = 'middle'; g.textAlign = 'left'; g.fillText(sag('Fuge übersteht, in % der Lagen', 'Gap survives, in % of positions'), B * 0.03, HH * 0.11);
-      g.lineWidth = 2; g.beginPath(); g.moveTo(L, O - 6); g.lineTo(L, U); g.lineTo(R, U); g.stroke(); g.textAlign = 'right'; g.fillText('100', L - 8, O); g.fillText('0', L - 8, U);
-      g.textAlign = 'center'; g.textBaseline = 'top'; for (const v of [0, 4, 8, 12, 16]) { g.fillText(v === 16 ? '16 px' : String(v), X(v) + (v === 16 ? gross * 0.6 : 0), U + 8); g.fillRect(X(v) - 1, U, 2, 6); }
-      const jetzt = Math.round(p.g); g.strokeStyle = stil.marke('frage'); g.lineWidth = 4; g.beginPath(); g.moveTo(X(jetzt), O - 6); g.lineTo(X(jetzt), U); g.stroke(); g.strokeStyle = stil.tusche; g.textBaseline = 'middle';
-      for (const S of p.art === 'dehnung' ? [8] : [2, 4, 8]) {
-        g.lineWidth = S === 2 ? 2.5 : S === 4 ? 4 : 6; g.beginPath(); for (let v = 0; v <= 16; v++) g.lineTo(X(v), Y(anteil(v, S, p.art))); g.stroke();
-        if (p.art !== 'dehnung') { const y = O + (S === 2 ? 0 : S === 4 ? 1 : 2) * gross * 1.15 + 4; g.beginPath(); g.moveTo(B * 0.76, y); g.lineTo(B * 0.805, y); g.stroke(); g.textAlign = 'left'; g.fillText(`S = ${S}`, B * 0.82, y); }
-        g.fillStyle = stil.marke('frage'); g.beginPath(); g.arc(X(jetzt), Y(anteil(jetzt, S, p.art)), 8, 0, 7); g.fill(); g.fillStyle = stil.tusche;
-      }
-    })); karte.rotation.x = -0.4; karte.position.set(-6.2, KH / 2 * Math.cos(0.4) + 1.2, -4.9);
-    const schilder = STUFEN.map((S, i) => k.schild('', [ORTE[i].x + G * 0.3, ORTE[i].y * 0.5 - 0.1, ORTE[i].z + G / 2 + 0.1], { dx: 0, dy: 0, linie: false }));
-        k.griff('x', () => { const r = grob[0].ort(p.x + p.g / 2 - 0.5, 0, 0), o = ORTE[0]; return [r[0] + o.x, o.y + HELL * H, r[2] + o.z]; }, { richtung: [1, 0, 0], proEinheit: 1 / F });
+  szene(k) {
     return {
-      neu() {
-        const q = rechne(p), weit = p.art === 'dehnung', [mx, my] = [q.x0 + q.g / 2 - 0.5, 15.5];
-        STUFEN.forEach((S, i) => {
-          const r = weit ? fein[i] : grob[i], o = ORTE[i]; grob[i].visible = !weit || !i; fein[i].visible = weit || !i;
-          const { d } = q.karten[i], m = q.zellen[i].d; r.setze((x, y, j) => ({ h: 0.03 + d[j] * H, grau: klemm(d[j] * 1.1, 0, 1), marke: m[j], deck: 0.85 }));
-          const n = weit ? N : N / S, cx = weit ? Math.round(mx) : Math.floor(mx / S), cy = weit ? 16 : Math.floor(my / S), e = weit ? 2 * S + 1 : 3; let hoch = 0; for (let j = 0; j < 9; j++) hoch = Math.max(hoch, d[klemm(cy + Math.floor(j / 3) - 1, 0, n - 1) * n + klemm(cx + j % 3 - 1, 0, n - 1)]); const oben = o.y + (weit ? HELL : hoch) * H + 0.2;
-          const f = r.fenster(cx, cy, e, oben).map(([a, b, c]) => [klemm(a, -G / 2, G / 2) + o.x, b, klemm(c, -G / 2, G / 2) + o.z]); rahmen[i].setze([...f, f[0]]);
-          for (let j = 0; j < 9; j++) { const u = cx + (j % 3 - 1) * S, v = cy + (Math.floor(j / 3) - 1) * S; if (!weit || u < 0 || v < 0 || u >= n || v >= n) { spitzen.setze(i * 9 + j, 0, -50, 0, { a: 0 }); continue; } const [a, , c] = r.ort(u, v, 0); spitzen.setze(i * 9 + j, a + o.x, oben, c + o.z, { marke: 5, gr: 4 + 2 * i }); }
-          schilder[i].text = weit ? sag(`Abstand ${S}`, `spacing ${S}`) : `${N / S} × ${N / S}`;
+      male(z, t, p) {
+        const q = rechne(p), h = z.hoch, u = z.u, weit = p.art === 'dehnung', b = z.feld(N, N, { x: 0, y: 0, b: h ? 6.9 : 6.45 }).b, schritt = h ? 9.6 : (28.44 - b) / 3, ort = (i) => (h ? [0.8 + (i % 2) * schritt, 1.9 + (i >> 1) * 9.1] : [0.78 + i * schritt, Math.max(2.4, 0.8 + 37 / u)]);
+        const mitte = Math.round(q.x0 + q.g / 2 - 0.5), weg = spur(q), eng = u < 20, zb = h ? 3.85 : weit && eng ? 4.9 : 4.2, yb = h ? 19.6 : 10.5, klein = { px: eng ? 12.5 : 13.5, deck: 0.9 }, lupen = [];
+        const felder = STUFEN.map((S, i) => {
+          const karte = q.karten[i], n = karte.b, [x, y] = ort(i), c = q.zellen[i].n, sicht = sieht(S, p.art), f = z.druck(karte, { x, y, b }), links = f.x - 0.18; z.marken(f, q.zellen[i], { hebung: 0.05, deck: 0.92 });
+          // Der Kernel als Maßstab über der Karte: drei Felder breit, bei Dehnung drei Pixel mit Lücken
+          const drei = [-1, 0, 1].map((j) => (weit ? mitte + j * S : klemm(weg[i][0], 1, n - 2) + j)), yk = f.y - 0.62, X = (v) => f.ecke(v, 0)[0]; if (weit) z.linie([[X(drei[0]), yk + 0.14], [X(drei[2] + 1), yk + 0.14]], { px: 1.5 }); for (const v of drei) z.rechteck(X(v) + 0.02, yk, f.s - 0.04, 0.28, { hebung: 0 });
+          z.text(`${n} × ${n}, ${c} ${c === 1 ? sag('Zelle', 'cell') : sag('Zellen', 'cells')}`, links, f.y - (h ? 0.95 : 0.62 + 26 / u), { gewicht: 700, px: eng && !h ? 13 : 15, max: h ? 9 : b + 1 }); const blick = sag(`Kernel sieht ${sicht}\u00a0px`, `Kernel sees ${sicht}\u00a0px`), l = lagen(q.g, S, p.art), ja = l.filter(Boolean).length;
+          if (!h) z.text(blick, links, f.y - 0.62 - 7 / u, klein); else { const x = f.x + f.b + 0.3, y = z.absatz(blick, x, f.y + 0.6, 2.4, { px: 12 }); if (i) z.absatz(sag(`Fuge bleibt: ${ja}\u00a0von\u00a0${S} Lagen`, `Gap stays: ${ja}\u00a0of\u00a0${S} places`), x, y + 1.3, 2.4, { px: 12 }); }
+          return f;
         });
-        spitzen.fertig(); karte.neu();
+        // Lupe: die vier Werte eines Blocks, am Ende der eine Wert, der übrig ist; bei Dehnung die neun Werte unter dem Kernel
+        STUFEN.forEach((S, i) => {
+          const f = felder[i], karte = q.karten[i], [u0, v0] = weg[i], [a, e, m, s] = weit ? [mitte - S, 16 - S, 3, S] : i < 3 ? [u0 & ~1, v0 & ~1, 2, 1] : [u0, v0, 1, 1], w = { b: m, h: m, d: Array.from({ length: m * m }, (_, j) => karte.d[(e + Math.floor(j / m) * s) * karte.b + a + (j % m) * s]) }, lb = m === 1 ? zb / 2 : zb;
+          const l = z.druck(w, { x: h ? 0.8 + i * 4.86 + (weit ? 0 : 0.3 * i) : f.x + (b - lb) / 2, y: yb + (zb - lb) / 2, b: lb }), breit = (m - 1) * s + 1, mx = a + (breit - 1) / 2, my = e + (breit - 1) / 2;
+          if (!h) faden(z, { x: f.x + a * f.s, y: f.y + e * f.s, b: breit * f.s, h: breit * f.s }, l);
+          if (weit && i) for (let j = 0; j < 9; j++) z.rahmen(f, a + (j % 3) * s, e + Math.floor(j / 3) * s, 1, { dick: 2 }); else z.rahmen(f, mx, my, breit, { dick: 2.5 });
+          z.zahlen(l, w, (v) => fest(v, weit && eng ? 1 : 2), { px: klemm(l.s * u * 0.33, 12, 15) }); z.rahmen(l, (m - 1) / 2, (m - 1) / 2, m, { dick: 2.5, aussen: 0.09 }); if (!weit && i && i < 3) z.rahmen(l, u0 - a, v0 - e, 1, { dick: 2, aussen: -(eng ? 1 : 3.5) / u }); lupen.push(l);
+          if (!weit && i) { const v = lupen[i - 1], y = l.y + l.h / 2, x0 = v.x + v.b + 0.35, x1 = l.x - 0.4; z.pfeil([x0, y], [x1, y], { px: 3 }); if (!h) z.text(p.art === 'max' ? (eng ? 'Max.' : 'Maximum') : eng ? sag('Mittel', 'Mean') : sag('Mittelwert', 'Average'), (x0 + x1) / 2, y - 0.4, { px: eng ? 12.5 : 13.5, an: 'mitte', max: schritt - zb - 0.8 }); }
+        });
+        // Alle Lagen der Fuge im Block, ausgefüllt, wo sie übersteht; gelb die jetzige
+        if (!h) {
+          const y = 17.4; z.text(sag('Fuge bleibt', 'Gap survives'), felder[0].x - 0.18, y - 0.5, { gewicht: 700 }); if (eng) z.text(sag('gelb: jetzige Lage', 'yellow: current'), felder[0].x - 0.18, y + 0.6, { ...klein, max: b }); else z.absatz(sag('Jedes Kästchen ist eine Lage im Block, gelb die jetzige.', 'Each box is one position in the block, yellow the current one.'), felder[0].x - 0.18, y + 0.45, b + 0.9, { px: 13.5 });
+          STUFEN.slice(1).forEach((S, i) => {
+            const f = felder[i + 1], l = lagen(q.g, S, p.art), s = Math.min(f.b / 8, 0.8), n = l.filter(Boolean).length, kasten = (o, w) => z.rechteck(f.x + o * s, y, s - 0.12, s - 0.12, { hebung: 0, ...w });
+            z.text(sag(`in ${n} von ${S} Lagen`, `in ${n} of ${S} positions`), f.x - 0.18, y - 0.5, { gewicht: 700, max: b + 0.5 }); l.forEach((ja, o) => kasten(o, { farbe: ja ? 'papier' : null, rand: 'papier' })); kasten(q.x0 % S, { farbe: null, rand: 'frage', px: 3 });
+          });
+        }
+        // Ganz außen kann die Fuge bleiben und trotzdem die rechte Zelle verschwinden, weil sie zu schmal für einen Block ist
+        const schmal = STUFEN.some((S, i) => i && q.g && q.zellen[i].n < 2 && lagen(q.g, S, p.art)[q.x0 % S]) && sag('Rechts bleibt zu wenig Zelle für einen Block.', 'Too little cell is left on the right for a block.'); if (h) z.text(schmal || (weit ? sag('Die gelben Pixel, vergrößert', 'The yellow pixels, enlarged') : sag('Der gelbe Rahmen, vergrößert', 'The yellow frame, enlarged')), 0.62, yb - 0.6, { gewicht: 700, max: 18.6 }); else if (schmal) z.text(schmal, 29.2, 19.3, { ...klein, an: 'rechts' });
+        const f = felder[0]; z.zeig(f, (x) => k.setze('x', x - Math.floor((q.g - 1) / 2))); k.griff('x', f.x + (q.x0 + q.g / 2) * f.s, f.y + f.h, { proEinheit: 1 / f.s });
       },
     };
   },
 };
+/** Zwei Fäden vom Rahmen im Bild zur Lupe darunter */
+function faden(z, a, l) { for (const r of [0, 1]) z.linie([[a.x + r * a.b, a.y + a.h], [l.x + r * l.b, l.y]], { farbe: 'frage', px: 1.6, saum: true, deck: 0.9 }); }
+/** Ein Pixel der Fuge von Stufe zu Stufe: die Spalte, in der die Fuge am längsten dunkel bleibt, in Zeile 16. [Spalte, Zeile] je Karte */
+function spur({ g, x0, karten }) {
+  let best = null, lang = -1; for (let j = 0; j < Math.max(1, g); j++) { const l = STUFEN.map((S, i) => [Math.min(karten[i].b - 1, Math.floor((x0 + j) / S)), 16 / S]); let n = 0; while (n < 4 && karten[n].d[l[n][1] * karten[n].b + l[n][0]] < GRENZE) n++; if (n > lang) { lang = n; best = l; } }
+  return best;
+}

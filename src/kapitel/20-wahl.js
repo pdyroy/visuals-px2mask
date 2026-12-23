@@ -1,15 +1,15 @@
-// Die Wahl: Arbeitszeit als Landschaft über Bilderzahl und Schwierigkeit, gefärbt nach dem schnellsten Verfahren. Daneben, was eine Stichprobe beweist
-import { klemm, fest, zahl } from '../rechnen.js';
+// Die Wahl: eine Karte aus Bilderzahl und Schwierigkeit, gefärbt nach dem schnellsten Verfahren. Dazu die Zeiten für den eigenen Fall und was eine Stichprobe beweist
+import { klemm, fest, male } from '../rechnen.js';
 import { sag } from '../sprache.js';
 
 // Annahmen für das Rechenbeispiel, keine Messwerte. Zeiten in Minuten
 const ZELLEN = 50, KLICK = 10 / 60, KORREKTUR = 15 / 60, BLICK = 1, LEICHT = 0.03;
-/** fest: einmalige Einrichtung; schwer: Anteil der schwierigen Zellen, die das Verfahren falsch macht; marke: Farbe */
+/** fest: einmalige Einrichtung; schwer: Anteil der schwierigen Zellen, die das Verfahren falsch macht; marke: Farbe, schrift: Farbe der Schrift darauf */
 const WEGE = [
-  { name: ['Klicken', 'Clicking'], fest: 10, marke: 6 },
-  { name: ['Regel', 'Rule'], fest: 30, schwer: 0.8, marke: 8 },
-  { name: ['Zellmodell', 'Cell model'], fest: 60, schwer: 0.25, marke: 3 },
-  { name: ['Nachlernen', 'Fine-tuning'], fest: 170, schwer: 0.1, marke: 7 }, // 60 Einrichtung, 200 Zellen zu 15 s, 60 Lernen
+  { name: ['Klicken', 'Clicking'], fest: 10, marke: 5, schrift: 'tinte' },
+  { name: ['Regel', 'Rule'], fest: 30, schwer: 0.8, marke: 4, schrift: 'tinte' },
+  { name: ['Zellmodell', 'Cell model'], fest: 60, schwer: 0.25, marke: 6, schrift: 'papier' },
+  { name: ['Nachlernen', 'Fine-tuning'], fest: 170, schwer: 0.1, marke: 7, schrift: 'tinte' }, // 60 Einrichtung, 200 Zellen zu 15 s, 60 Lernen
 ];
 /** Minuten je Bild: jede Zelle anklicken oder das Ergebnis ansehen und falsche Zellen verbessern. s: Anteil schwieriger Zellen 0 bis 1 */
 const jeBild = (w, s) => (w.schwer === undefined ? ZELLEN * KLICK : BLICK + ZELLEN * KORREKTUR * (LEICHT * (1 - s) + w.schwer * s));
@@ -19,6 +19,9 @@ const beste = (n, s) => WEGE.reduce((a, b) => (zeit(b, n, s) < zeit(a, n, s) ? b
 const bilder = (p) => Math.round(Number((10 ** p.n).toPrecision(2))), wieviel = (p) => Math.round(p.m);
 /** Größte Fehlerrate, bei der m zufällige Bilder noch mit 5 % Wahrscheinlichkeit alle fehlerfrei sind */
 const grenze = (m) => 1 - 0.05 ** (1 / m);
+const karten = {};
+/** Sieger für jede Reglerstellung: eine Zeile je Prozent (oben 100), sp Spalten je Schritt der Bilderzahl. Nummer 1 bis 4 wie in WEGE */
+const karte = (sp) => (karten[sp] ??= male(61 * sp, 101, (x, y) => WEGE.indexOf(beste(bilder({ n: Math.floor(x / sp) * 0.05 }), (100 - y) / 100)) + 1, Uint8Array));
 const dauer = (t) => (t < 90 ? `${fest(t, 0)} min` : `${fest(t / 60, t < 6000 ? 1 : 0)} h`);
 
 export default {
@@ -37,7 +40,7 @@ export default {
     antworten: [{ t: '100, denn 1 % ist eines von 100' }, { t: 'Rund 300', richtig: true }, { t: '30, ab da greift die Statistik' }],
     warum: '**Rund 300.** Wäre genau 1 % der Bilder falsch, fändest du unter 100 zufälligen in 37 von 100 Fällen trotzdem keinen Fehler: 0,99^100^ = 0,37. Erst bei 299 Bildern sinkt diese Wahrscheinlichkeit unter 5 %. Die Faustregel 3 / *m* liefert dasselbe im Kopf. Sie gilt nur für zufällig gezogene, unabhängige Bilder.',
   },
-  abb: 'Höhe ist Arbeitszeit, Farbe das schnellste Verfahren. Am Schnitt alle vier für deinen Fall. Rechts 1000 Bilder: farbig, was falsch sein kann.',
+  abb: 'Die Karte zeigt das schnellste Verfahren je Fall. Zieh den gelben Punkt zu deinem. Dazu alle vier Zeiten und was die Stichprobe noch zulässt.',
   regler: [
     { id: 'n', name: 'Zahl der Bilder *n*', min: 0, max: 3, schritt: 0.05, wert: 2, format: (v) => fest(bilder({ n: v }), 0) },
     { id: 's', name: 'Schwierige Zellen', min: 0, max: 100, schritt: 1, wert: 40, einheit: '%' },
@@ -80,7 +83,7 @@ export default {
       antworten: ['100, because 1 % is one in 100', 'About 300', '30, that is where statistics kicks in'],
       warum: '**About 300.** If exactly 1 % of the images were wrong, you would still find no error among 100 random ones in 37 out of 100 cases: 0.99^100^ = 0.37. Only at 299 images does this probability drop below 5 %. The rule of thumb 3 / *m* gets you there in your head. It holds only for independent images drawn at random.',
     },
-    abb: 'Height is working time, colour the quickest method. At the cut: all four for your case. Right: 1000 images, coloured those that may be wrong.',
+    abb: 'The map shows the quickest method for each case. Drag the yellow dot to yours. Plus all four times and what the sample still allows.',
     regler: { n: { name: 'Number of images *n*' }, s: { name: 'Hard cells' }, m: { name: 'Checked, no error *m*' } },
     aufgabe: { text: 'Find a case in which fine-tuning wins, and check enough images to get the error rate below 2 %.', lob: 'With many hard images the setup pays off. And from 149 error-free samples on, the error rate is below 2 % with 95 % confidence.' },
     demo: [
@@ -91,54 +94,40 @@ export default {
     ],
   },
   szene(k, p) {
-    const NX = 48, NY = 26, B = 12.2, T = 7.6, XL = -2.75, Z = -1.95, HD = 1.62, hoch = (t) => (Math.log10(t) - 1) * HD, xn = (lg) => XL + (lg / 3 - 0.5) * B, zs = (s) => Z + (0.5 - s) * T;
-    // Landschaft: das Minimum der vier Flächen, Farbe des Siegers. Mitte einer Säule zählt
-    const land = k.zeige(k.m.saeulen(NX, NY, { b: B, t: T, luecke: 0 })); land.position.set(XL, 0, Z);
-    const lgs = (x) => (x + 0.5) / NX * 3, ss = (y) => 1 - (y + 0.5) / NY;
-    // Rückwand mit Zeitmarken, vorn und links die Achsen
-    const LINIEN = [[60, ['1 Stunde', '1 hour']], [480, ['1 Arbeitstag', '1 working day']], [2400, ['1 Arbeitswoche', '1 working week']]], HW = 4.75;
-    const wand = k.zeige(k.f.karte(B, HW, (g, W, H, stil) => {
-      g.font = `italic ${W / 23}px "STIX Buch", serif`; g.textBaseline = 'bottom'; g.setLineDash([W / 90, W / 90]); g.lineWidth = W / 500;
-      for (const [t, name] of LINIEN) { const y = H - hoch(t) / HW * H; g.strokeStyle = stil.blass; g.beginPath(); g.moveTo(0, y); g.lineTo(W, y); g.stroke(); g.fillStyle = stil.tusche; g.fillText(sag(...name), W / 60, y - 3); }
-    })); wand.position.set(XL, HW / 2, Z - T / 2 - 0.12);
-    const vorn = k.zeige(k.f.karte(B, 0.95, (g, W, H, stil) => {
-      g.font = `${H * 0.6}px "STIX Buch", serif`; g.textBaseline = 'middle'; g.fillStyle = stil.tusche;
-      [0, 1, 2, 3].forEach((q) => { const x = W * q / 3; g.textAlign = q === 0 ? 'left' : q === 3 ? 'right' : 'center'; g.fillText(q === 3 ? `${fest(1000, 0)} ${sag('Bilder', 'images')}` : fest(10 ** q, 0), x + (q === 0 ? H * 0.2 : q === 3 ? -H * 0.2 : 0), H * 0.55); g.fillRect(klemm(x, 2, W - 5), 0, 3, H * 0.18); });
-    })); vorn.rotation.x = -Math.PI / 2; vorn.position.set(XL, 0.09, Z + T / 2 + 0.55);
-    const seite = k.zeige(k.f.karte(T, 0.95, (g, W, H, stil) => { g.font = `${H * 0.6}px "STIX Buch", serif`; g.textBaseline = 'middle'; g.fillStyle = stil.tusche; g.fillText(sag('einfach', 'easy'), H * 0.25, H * 0.52); g.textAlign = 'right'; g.fillText(sag('schwierig', 'hard'), W - H * 0.25, H * 0.52); }));
-    seite.rotation.set(-Math.PI / 2, 0, Math.PI / 2); seite.position.set(XL - B / 2 - 0.55, 0.09, Z);
-    // Eigener Fall: Hier ist die Landschaft aufgeschnitten, auf der Schnittfläche die Zeiten aller vier Verfahren, orange die Nadel
-    // Deckende Striche statt leuchtender Fäden, sonst werden sie im Dunkeln vor den hellen Flächen weiß. Dunkler Saum, damit kein Faden auf seiner eigenen Farbe verschwindet
-    const farbe = (marke) => { const q = k.f.faden([[0, 0, 0], [0, 0, 1]], { marke }), c = q.material.uniforms.uHell.value; q.geometry.dispose(); q.material.dispose(); return c; };
-    const linie = (n, px, c, folge) => { const q = k.zeige(k.t.strich(Array.from({ length: n + 1 }, (_, i) => [i, 0, 0]), { px, hand: 0 })); q.material.uniforms.uTusche = { value: c }; q.renderOrder = folge; return q; };
-    const N = 60, saum = WEGE.map((_, i) => linie(N, 5.4, new k.THREE.Color('#12141b'), 7 + 2 * i)), faeden = WEGE.map((w, i) => linie(N, 3.2, farbe(w.marke), 8 + 2 * i)), nadelsaum = linie(1, 7, new k.THREE.Color('#12141b'), 16), nadel = linie(1, 4.5, farbe('frage'), 17);
-    const reihe = () => klemm(Math.floor((1 - p.s / 100) * NY), 0, NY - 1), schnitt = () => Z + ((reihe() + 1) / NY - 0.5) * T + 0.03;
-    // Stichprobe: Stapel der geprüften Bilder und 1000 ungeprüfte, gefärbt ist die höchste noch mögliche Zahl falscher
-    const BX = 25, BY = 40, XF = 6.95, FB = 5.1, FT = 6.5, ZF = 0.0, feld = k.zeige(k.m.saeulen(BX, BY, { b: FB, t: FT, luecke: 0.14 })); feld.position.set(XF, 0, ZF);
-    const rang = Array.from({ length: BX * BY }, (_, i) => i); for (let i = rang.length - 1; i > 0; i--) { const j = Math.floor(k.zufall() * (i + 1)); [rang[i], rang[j]] = [rang[j], rang[i]]; }
-    const BLATT = 0.0068, ZS = -4.75, SB = 2, stapel = k.zeige(k.t.quader(SB, 1, SB, { px: 1.6 })), foto = k.zeige(k.m.tafel(SB - 0.14, SB - 0.14, { nx: 48, ny: 48, rahmen: false, dicke: 0 })), lagen = k.zeige(k.t.striche(Array.from({ length: 100 }, () => [[0, -9, 0], [0, -9, 0]]), { px: 0.9, alpha: 0.6 }));
-    foto.grau(k.B.kerne({ b: 48, h: 48, n: 7, r: 6, paare: 2, saat: 4 }).bild); foto.rotation.x = -Math.PI / 2;
-    // Namen liegen wie auf einer Landkarte im Gebiet
-    for (const [i, lg, s] of [[0, 0.45, 0.62], [1, 1.12, 0.07], [2, 1.42, 0.72], [3, 2.55, 0.8]]) k.schild(sag(...WEGE[i].name), () => [xn(lg), zs(s) < schnitt() ? hoch(zeit(WEGE[i], 10 ** lg, s)) : 0.05, zs(s)], { dy: 0, linie: false });
-    const text = k.schild('', [XF, 0.02, ZF + FT / 2], { dy: 13, linie: false, handy: false }), geprueft = k.schild('', () => [XF + SB / 2 - 0.2, p.m * BLATT, ZS - SB / 2 + 0.3], { dx: 6, dy: -34, handy: false });
-    let spitze = 1; k.griff('n', () => [xn(Math.log10(bilder(p))), Math.min(spitze, 4.2), schnitt()], { richtung: [1, 0, 0], proEinheit: 3 / B });
-    k.griff('s', () => [XL + B / 2 + 0.45, 0.1, zs(p.s / 100)], { richtung: [0, 0, -1], proEinheit: 100 / T });
-    k.griff('m', () => [XF - SB / 2, p.m * BLATT + 0.05, ZS + SB / 2], { richtung: [0, 1, 0], proEinheit: 1 / BLATT });
     return {
-      neu(q, id) {
-        const n = bilder(p), s = p.s / 100, lg = Math.log10(n), m = wieviel(p);
-        if (id !== 'm') {
-          const ix = klemm(Math.floor(lg / 3 * NX), 0, NX - 1), iy = reihe(), z = schnitt();
-          land.setze((x, y) => { const a = 10 ** lgs(x), b = ss(y), w = beste(a, b); return { h: y > iy ? 0.04 : hoch(zeit(w, a, b)), marke: x === ix && y === iy ? 'frage' : w.marke, deck: 0.86 }; });
-          faeden.forEach((f, i) => { const l = Array.from({ length: N + 1 }, (_, j) => [xn(j / N * 3), hoch(zeit(WEGE[i], 10 ** (j / N * 3), s)), z]); f.setze(l); saum[i].setze(l); });
-          spitze = Math.max(...WEGE.map((w) => hoch(zeit(w, n, s)))) + 1.1; for (const q of [nadelsaum, nadel]) q.setze([[xn(lg), 0.05, z + 0.02], [xn(lg), spitze, z + 0.02]]);
+      male(z) {
+        const h = z.hoch, u = z.u, n = bilder(p), s = p.s / 100, m = wieviel(p), sieger = beste(n, s), eng = !h && u < 22, sp = h ? 3 : 2, plan = karte(sp);
+        // Karte: jede mögliche Reglerstellung ist eine Zelle, ihr Papier das schnellste Verfahren
+        const x0 = h ? 0.4 : 0.6, y0 = 1.4, b0 = h ? 19.2 : eng ? 18.4 : 20.4, l = 46 / u, fs = (b0 - l - 0.5) / plan.b, f = { x: x0 + l, y: y0 + 0.4, s: fs, nx: plan.b, ny: plan.h, b: plan.b * fs, h: plan.h * fs }, unten = f.y + f.h, h0 = unten + 43 / u - y0;
+        z.rechteck(x0, y0, b0, h0); z.text(sag('Das schnellste Verfahren', 'The quickest method'), x0, y0 - 7 / u, { gewicht: 700 });
+        z.marken(f, plan, { farbe: (i) => WEGE[i - 1].marke, hebung: 0, rand: 'papier', px: 1.4 }); // ohne Schatten: über so große Flächen kostet er 20 ms
+        const X = (lg) => f.x + (lg / 0.05 + 0.5) * sp * fs, Y = (a) => f.y + (100 * (1 - a) + 0.5) * fs, px = X(Math.round(p.n / 0.05) * 0.05), py = Y(s);
+        for (const lg of [0, 1, 2, 3]) { z.linie([[X(lg), unten], [X(lg), unten + 5 / u]], { farbe: 'tinte', px: 1.5 }); z.text(fest(10 ** lg, 0), Math.min(X(lg), x0 + b0 - 20 / u), unten + 18 / u, { px: 12.5, an: 'mitte', farbe: 'blass' }); }
+        for (const a of [0, 0.5, 1]) z.text(`${100 * a} %`, f.x - 5 / u, klemm(Y(a) + 4.5 / u, f.y + 10 / u, unten), { px: 12.5, an: 'rechts', farbe: 'blass' });
+        z.text(sag('Zahl der Bilder', 'Number of images'), f.x + f.b, unten + 36 / u, { px: 13, an: 'rechts', farbe: 'tinte' }); z.text(sag('↑ schwierige Zellen', '↑ hard cells'), x0 + 9 / u, unten + 36 / u, { px: 13, farbe: 'tinte' });
+        z.linie([[f.x, py], [px, py], [px, unten]], { farbe: 'frage', px: 3, saum: true });
+        const gr = h ? 15 : eng ? 13 : 18; for (const [i, lg, a] of [[0, 0.47, 0.62], [1, 0.95, 0.11], [2, 1.46, 0.72], [3, 2.5, 0.72]]) { // hinter den Namen setzt die gelbe Linie aus
+          const w = WEGE[i], t = sag(...w.name), breit = z.textbreite(t, gr, 700) + 4 / u, y = Y(a); z.rechteck(X(lg) - breit / 2, y - gr * 0.55 / u, breit, gr * 1.1 / u, { farbe: w.marke, hebung: 0 }); z.text(t, X(lg), y + gr * 0.35 / u, { px: gr, an: 'mitte', gewicht: 700, farbe: w.schrift });
         }
-        if (id === null || id === 'm') {
-          const falsch = Math.round(grenze(m) * 1000), h = m * BLATT; feld.setze((x, y, i) => (rang[i] < falsch ? { h: 0.22, marke: 'falschpositiv', deck: 0.95 } : { h: 0.05, grau: 0.9 }));
-          stapel.scale.y = h; stapel.position.set(XF, h / 2, ZS); foto.position.set(XF, h + 0.015, ZS);
-          const l = []; for (let i = 10; i < m; i += 10) { const y = i * BLATT, a = XF - SB / 2, b = XF + SB / 2, c = ZS + SB / 2; l.push([[a, y, c], [b, y, c]]); if (l.length < 100) l.push([[a, y, c], [a, y, c - SB]]); } lagen.setze(l.slice(0, 100));
-          text.text = sag(`bis zu ${falsch} von 1000 falsch`, `up to ${falsch} of 1000 wrong`); geprueft.text = sag(`${m} fehlerfrei geprüft`, `${m} checked, no error`);
-        }
+        z.kreis(px, py, 10 / u, { farbe: 'frage', rand: 'tinte', px: 2.5, hebung: 0.08 });
+        z.zeig(f, (a, c) => { k.setze('n', Math.floor(a / sp) * 0.05); k.setze('s', 100 - c); });
+        // Der eigene Fall: Einrichtung und Arbeit an den Bildern, alle Balken im selben Maßstab
+        const bx = h ? 0.4 : eng ? 19.8 : 21.8, by = h ? y0 + h0 + 1.3 : y0, bb = h ? 9.3 : 29.5 - bx, bh = h ? 23.6 - by : 9, lang = Math.max(...WEGE.map((w) => zeit(w, n, s))), sch = eng ? 12 : 14, zh = (bh - 28 / u) / 4, xb = bx + 10 / u, voll = bb - 20 / u;
+        z.rechteck(bx, by, bb, bh); z.text(sag(`Arbeitszeit, ${fest(n, 0)} ${n === 1 ? 'Bild' : 'Bilder'}`, `Working time, ${fest(n, 0)} ${n === 1 ? 'image' : 'images'}`), bx, by - 7 / u, { gewicht: 700, max: bb });
+        WEGE.forEach((w, i) => {
+          const y = by + 3 / u + i * zh, yb = y + (sch + 6) / u, dick = zh - (sch + 13) / u, t = zeit(w, n, s), a = w.fest / lang * voll, c = t / lang * voll, g = w === sieger ? 700 : 0;
+          z.text(sag(...w.name), xb, y + (sch + 2) / u, { px: sch, farbe: 'tinte', gewicht: g }); z.text(dauer(t), xb + voll, y + (sch + 2) / u, { px: sch, an: 'rechts', farbe: 'tinte', gewicht: g });
+          z.rechteck(xb, yb, c, dick, { farbe: w.marke, hebung: 0 }); z.rechteck(xb, yb, a, dick, { farbe: 'linie', hebung: 0 });
+          if (w === sieger) z.rahmen({ x: bx, y, s: 1 }, bb / 2 - 0.5, zh / 2 - 0.5, bb, { m: zh });
+        });
+        z.legende([['linie', sag('Einrichtung', 'setup')]], xb, by + bh - 7 / u, { px: 12.5, farbe: 'tinte' });
+        // Stichprobe: welche Fehlerraten nach m fehlerfreien Bildern noch möglich sind. Beide Achsen logarithmisch
+        const cx = h ? 10.3 : bx, cy = h ? by : by + bh + 1.2, cb = bb, ch = (h ? 23.6 : eng ? 19.5 : y0 + h0) - cy, lg = Math.log10, rate = 100 * grenze(m);
+        const d = z.diagramm({ x: cx, y: cy, b: cb, h: ch, titel: sag('Mögliche Fehlerrate', 'Possible error rate'), wx: [5, 500], wy: [lg(0.4), lg(60)], log: true, mx: [[10, '10'], [100, '100'], [500, '500']], my: [[0, '1 %'], [1, '10 %']], nx: sag('fehlerfrei geprüft *m*', 'checked, no error *m*') });
+        const kurve = (v) => lg(100 * grenze(v)); d.flaeche(kurve); d.kurve(kurve, { px: 2.6 }); d.innen(() => z.linie([[d.X(m), d.u], [d.X(m), d.Y(lg(rate))], [d.l, d.Y(lg(rate))]], { farbe: 'frage', px: 3, saum: true }));
+        d.punkt(m, lg(rate), { r: 9 });
+        const wort = sag(`bis ${fest(rate, 1)} %`, `up to ${fest(rate, 1)} %`), halb = z.textbreite(wort, 13, 600) / 2 + 8 / u; z.schild(wort, Math.min(d.X(m) + halb + 11 / u, d.r + 6 / u - halb), Math.max(d.Y(lg(rate)) - 26 / u, cy + 15 / u), { farbe: 'frage', px: 13 });
+        z.zeigFrei(d.l, cy, d.r - d.l, ch, (x) => k.setze('m', 5 * 100 ** klemm((x - d.l) / (d.r - d.l), 0, 1)));
       },
     };
   },
