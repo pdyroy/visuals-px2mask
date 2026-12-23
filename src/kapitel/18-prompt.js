@@ -117,13 +117,13 @@ export default {
         const m = z.feld(N, N, { x: 0, y: 0, b: h ? 3.4 : 5.4 }).b, bk = h ? 8.8 : 9.2, hk = Math.max(m + 0.5, h ? 0 : 86 / z.u), eng = hk * z.u < 95, ym = (hk - m) / 2, luecke = h ? 0.25 : (28.56 - 3 * bk) / 2, y2 = h ? 23.6 - 3 * hk - 2 * luecke : Math.min(19.4 - hk, y1 + b + 4.2);
         z.text(h ? sag('Drei Antworten', 'Three answers') : sag('Drei Antworten auf einen Klick', 'Three answers to one click'), x1 - 0.18, y2 - 0.35, { gewicht: 700 });
         r.teile.forEach((q, i) => {
-          const x = x1 - 0.18 + (h ? 0 : i * (bk + luecke)), y = y2 + (h ? i * (hk + luecke) : 0), l = x + m + 0.65, br = bk - m - (eng ? 1.1 : 0.9), schmal = br * z.u < 84, px = schmal || h ? 12 : 13, zl = (px + 3) / z.u;
+          const x = x1 - 0.18 + (h ? 0 : i * (bk + luecke)), y = y2 + (h ? i * (hk + luecke) : 0), l = x + m + 0.65, br = bk - m - (eng ? 1.1 : 0.9), schmal = !h && br * z.u < 84, px = schmal || h ? 12 : 13, zl = (px + 3) / z.u;
           z.rechteck(x, y, bk, hk); z.marken({ x: x + 0.25, y: y + ym, s: m / N }, q.papier, { farbe: ton, hebung: 0 }); z.rechteck(x + 0.25, y + ym, m, m, { farbe: null, hebung: 0, rand: 'linie', px: 1 });
           z.text(sag(...NAME[i]), l, y + (eng ? 16 : 20) / z.u, { px: 15, farbe: 'tinte', gewicht: 700 }); const oben = y + (eng ? 18 : 28) / z.u, zh = Math.min((y + hk - 0.15 - oben) / 2, 44 / z.u), dick = (eng ? 5 : 7) / z.u;
           // Balken unter Name und Zahl. In schmalen Karten steht die Zahl rechts neben dem Balken, sonst wäre die Schrift zu klein
           [[sag('geschätzt', 'estimated'), q.guete, 'blass'], [sag('wahr', 'true'), q.iou, 'tinte']].forEach(([u, v, c], j) => {
-            const o = oben + j * zh, yz = o + zl + (schmal && v !== null ? 13 / z.u : 0), lang = schmal ? br - 30 / z.u : br, yb = schmal ? yz - dick - 1.5 / z.u : yz + 4 / z.u;
-            z.text(u, l, o + zl, { px, farbe: 'tinte' }); z.text(v === null ? sag('keine', 'none') : fest(v, 2), l + br, yz, { px, an: 'rechts', farbe: 'tinte', gewicht: 700 }); if (v === null) return;
+            const o = oben + j * zh, yz = o + zl + (schmal && v !== null ? 13 / z.u : 0), lang = schmal ? br - 30 / z.u : br, yb = schmal ? yz - dick - 1.5 / z.u : yz + (eng ? 3 : 4) / z.u;
+            z.text(u, l, o + zl, { px, farbe: 'tinte', max: schmal ? 0 : br - 27 / z.u }); z.text(v === null ? sag('keine', 'none') : fest(v, 2), l + br, yz, { px, an: 'rechts', farbe: 'tinte', gewicht: 700 }); if (v === null) return;
             z.rechteck(l, yb, lang, dick, { farbe: 'karton', hebung: 0 }); z.rechteck(l, yb, lang * v, dick, { farbe: c, hebung: 0 });
           });
           if (i === wahl) z.rahmen({ x, y, s: 1 }, (bk - 1) / 2, (hk - 1) / 2, bk, { m: hk }); z.zeigFrei(x, y, bk, hk, () => k.setze('maske', STUFE[i]));

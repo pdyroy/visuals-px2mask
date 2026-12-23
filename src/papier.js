@@ -45,18 +45,24 @@ export function umrisse(m) {
 }
 /** Höhenlinie als geschlossene Züge in Pixelmitten: alles innen ist >= niveau. Außerhalb des Bildes gilt aussen */
 export function hoehenlinie(bild, niveau, aussen = -Infinity) {
-  const { b, h, d } = bild, w = (x, y) => { const v = x < 0 || y < 0 || x >= b || y >= h ? aussen : d[y * b + x]; return Number.isFinite(v) ? v - niveau : v < 0 ? -1e6 : 1e6; }, naechst = new Map(), key = (p) => `${p[0].toFixed(4)},${p[1].toFixed(4)}`;
+  const { b, h, d } = bild, W = b + 2, H = h + 2, w = new Float64Array(W * H).fill(aussen - niveau), nach = new Map(), ort = new Map();
+  for (let y = 0; y < h; y++) for (let x = 0; x < b; x++) w[(y + 1) * W + x + 1] = d[y * b + x] - niveau;
+  for (let i = 0; i < w.length; i++) if (!Number.isFinite(w[i])) w[i] = w[i] < 0 ? -1e6 : 1e6;
   const t = (a, c) => klemm(a / (a - c), 0.001, 0.999);
-  for (let y = -1; y < h; y++) for (let x = -1; x < b; x++) {
-    const a = w(x, y), c = w(x + 1, y), e = w(x + 1, y + 1), f = w(x, y + 1), n = (a >= 0) | (c >= 0) << 1 | (e >= 0) << 2 | (f >= 0) << 3; if (n === 0 || n === 15) continue;
-    const O = () => [x + t(a, c), y], R = () => [x + 1, y + t(c, e)], U = () => [x + t(f, e), y + 1], L = () => [x, y + t(a, f)];
-    const l = { 1: [[L, O]], 2: [[O, R]], 3: [[L, R]], 4: [[R, U]], 5: [[L, O], [R, U]], 6: [[O, U]], 7: [[L, U]], 8: [[U, L]], 9: [[U, O]], 10: [[O, R], [U, L]], 11: [[U, R]], 12: [[R, L]], 13: [[R, O]], 14: [[O, L]] }[n];
-    for (const [p, q] of l) { const s = p(), z = q(); naechst.set(key(s), z); }
+  // Jeder Punkt liegt auf einer Gitterkante, ihre Nummer ist der Schlüssel: gerade = waagrecht, ungerade = senkrecht
+  for (let y = 0; y < H - 1; y++) for (let x = 0; x < W - 1; x++) {
+    const i = y * W + x, a = w[i], c = w[i + 1], e = w[i + W + 1], f = w[i + W], n = (a >= 0) | (c >= 0) << 1 | (e >= 0) << 2 | (f >= 0) << 3; if (n === 0 || n === 15) continue;
+    for (const [von, zu] of FAELLE[n]) {
+      const k = von === 'O' ? 2 * i : von === 'U' ? 2 * (i + W) : von === 'L' ? 2 * i + 1 : 2 * i + 3;
+      ort.set(k, von === 'O' ? [x - 1 + t(a, c), y - 1] : von === 'U' ? [x - 1 + t(f, e), y] : von === 'L' ? [x - 1, y - 1 + t(a, f)] : [x, y - 1 + t(c, e)]);
+      nach.set(k, zu === 'O' ? 2 * i : zu === 'U' ? 2 * (i + W) : zu === 'L' ? 2 * i + 1 : 2 * i + 3);
+    }
   }
   const zuege = [];
-  while (naechst.size) { const [a] = naechst.keys(), zug = []; let k = a; while (naechst.has(k)) { const p = naechst.get(k); naechst.delete(k); zug.push(p); k = key(p); } if (zug.length > 2) zuege.push(zug); }
+  for (const a of nach.keys()) { const zug = []; let k = a; while (nach.has(k)) { const z = nach.get(k); nach.delete(k); zug.push(ort.get(k)); k = z; } if (zug.length > 2) zuege.push(zug); }
   return zuege;
 }
+const FAELLE = { 1: ['LO'], 2: ['OR'], 3: ['LR'], 4: ['RU'], 5: ['LO', 'RU'], 6: ['OU'], 7: ['LU'], 8: ['UL'], 9: ['UO'], 10: ['OR', 'UL'], 11: ['UR'], 12: ['RL'], 13: ['RO'], 14: ['OL'] };
 
 /** Ein Bild auf der Matte: Lage und Umrechnung zwischen Pixeln und Matteneinheiten */
 class Feld {
@@ -83,15 +89,15 @@ export class Papier {
   /** Rechteckiges Blatt. hebung: wie hoch es über der Matte liegt */
   rechteck(x, y, b, h, { farbe: f = 'papier', hebung = 0.09, rand = null, px = 1.5, strich = false, deck = 1 } = {}) {
     const { g, u } = this; g.save(); g.globalAlpha *= deck; if (hebung) this._schatten(hebung);
-    if (f) { g.fillStyle = farbe(f); g.fillRect(x * u, y * u, b * u, h * u); } this._flach();
+    if (f !== null) { g.fillStyle = farbe(f); g.fillRect(x * u, y * u, b * u, h * u); } this._flach();
     if (rand) { g.strokeStyle = farbe(rand); g.lineWidth = px; if (strich) g.setLineDash([6, 5]); g.strokeRect(x * u, y * u, b * u, h * u); } g.restore();
   }
   kreis(x, y, r, { farbe: f = 'papier', hebung = 0, rand = null, px = 1.5, deck = 1 } = {}) {
-    const { g, u } = this; g.save(); g.globalAlpha *= deck; if (hebung) this._schatten(hebung); g.beginPath(); g.arc(x * u, y * u, r * u, 0, 7); if (f) { g.fillStyle = farbe(f); g.fill(); } this._flach(); if (rand) { g.strokeStyle = farbe(rand); g.lineWidth = px; g.stroke(); } g.restore();
+    const { g, u } = this; g.save(); g.globalAlpha *= deck; if (hebung) this._schatten(hebung); g.beginPath(); g.arc(x * u, y * u, r * u, 0, 7); if (f !== null) { g.fillStyle = farbe(f); g.fill(); } this._flach(); if (rand) { g.strokeStyle = farbe(rand); g.lineWidth = px; g.stroke(); } g.restore();
   }
   /** Beliebiges Stück Papier aus Punkten */
   stueck(punkte, { farbe: f = 'papier', hebung = 0.09, rand = null, px = 1.5, deck = 1 } = {}) {
-    const { g, u } = this; g.save(); g.globalAlpha *= deck; if (hebung) this._schatten(hebung); g.beginPath(); punkte.forEach(([x, y], i) => (i ? g.lineTo(x * u, y * u) : g.moveTo(x * u, y * u))); g.closePath(); if (f) { g.fillStyle = farbe(f); g.fill(); } this._flach(); if (rand) { g.strokeStyle = farbe(rand); g.lineWidth = px; g.lineJoin = 'round'; g.stroke(); } g.restore();
+    const { g, u } = this; g.save(); g.globalAlpha *= deck; if (hebung) this._schatten(hebung); g.beginPath(); punkte.forEach(([x, y], i) => (i ? g.lineTo(x * u, y * u) : g.moveTo(x * u, y * u))); g.closePath(); if (f !== null) { g.fillStyle = farbe(f); g.fill(); } this._flach(); if (rand) { g.strokeStyle = farbe(rand); g.lineWidth = px; g.lineJoin = 'round'; g.stroke(); } g.restore();
   }
   _pfad(zuege, X, Y, S) { const p = new Path2D(); for (const z of zuege) { z.forEach(([x, y], i) => (i ? p.lineTo(X + x * S, Y + y * S) : p.moveTo(X + x * S, Y + y * S))); p.closePath(); } return p; }
 
@@ -117,7 +123,8 @@ export class Papier {
     g.imageSmoothingEnabled = f.s * u * this.dpr < 1; g.drawImage(p, f.x * u, f.y * u, f.b * u, f.h * u);
   }
   _gitter(f) { const { g, u, dpr } = this; g.save(); g.fillStyle = 'rgba(255,255,255,.55)'; const w = 1 / dpr; for (let i = 1; i < f.nx; i++) g.fillRect((f.x + i * f.s) * u, f.y * u, w, f.h * u); for (let i = 1; i < f.ny; i++) g.fillRect(f.x * u, (f.y + i * f.s) * u, f.b * u, w); g.restore(); }
-  _titel(f, { titel, unten }, rand = 0.18) { if (titel) this.text(titel, f.x - rand, f.y - rand - 7 / this.u, { gewicht: 700, max: f.b + 2 * rand }); if (unten) this.text(unten, f.x - rand, f.y + f.h + rand + 17 / this.u, { px: 13.5, deck: 0.86, max: f.b + 2 * rand }); }
+  // Das Bild kann schmaler sein als sein Platz, der Titel darf den Platz trotzdem ausnutzen
+  _titel(f, { titel, unten, x = f.x, b = f.b }, rand = 0.18) { const max = Math.max(f.b, x + b - f.x) + 2 * rand; if (titel) this.text(titel, f.x - rand, f.y - rand - 7 / this.u, { gewicht: 700, max }); if (unten) this.text(unten, f.x - rand, f.y + f.h + rand + 17 / this.u, { px: 13.5, deck: 0.86, max }); }
   /** Leeres Blatt in der Größe eines Bildes, als Unterlage für ausgeschnittene Stücke */
   leer(nx, ny, o) { const f = this.feld(nx, ny, o), rand = o.rand ?? 0.18; this.rechteck(f.x - rand, f.y - rand, f.b + 2 * rand, f.h + 2 * rand, { farbe: o.farbe ?? 'papier', hebung: o.hebung ?? 0.09 }); this._titel(f, o, rand); return f; }
   /**
@@ -143,8 +150,8 @@ export class Papier {
   toene(f, wert) {
     this._pixel(f.nx, f.ny, (i, q, n) => { const w = wert(i); if (!w) return; const c = farbe(w[0]); q[n] = parseInt(c.slice(1, 3), 16); q[n + 1] = parseInt(c.slice(3, 5), 16); q[n + 2] = parseInt(c.slice(5, 7), 16); q[n + 3] = 255 * klemm(w[1], 0, 1); }, f);
   }
-  /** Zahlen in die Pixel schreiben. text(v, i) gibt den Text; hell(v, i) sagt, ob das Pixel dunkel ist */
-  zahlen(f, bild, text, { px = klemm(f.s * this.u * 0.36, 9, 17), min = 0, max = 1, farbe: c = null } = {}) { for (let i = 0; i < bild.d.length; i++) { const v = bild.d[i], [x, y] = f.mitte(i % bild.b, Math.floor(i / bild.b)); this.text(text(v, i), x, y + px * 0.35 / this.u, { px, an: 'mitte', farbe: c ?? ((v - min) / (max - min || 1) < 0.5 ? 'papier' : 'tinte'), gewicht: 600, max: f.s * 0.86 }); } }
+  /** Zahlen in die Pixel schreiben. text(v, i) gibt den Text; breite: höchster Anteil am Pixel */
+  zahlen(f, bild, text, { px = klemm(f.s * this.u * 0.36, 9, 17), min = 0, max = 1, farbe: c = null, breite = 0.86 } = {}) { for (let i = 0; i < bild.d.length; i++) { const v = bild.d[i], [x, y] = f.mitte(i % bild.b, Math.floor(i / bild.b)); this.text(text(v, i), x, y + px * 0.35 / this.u, { px, an: 'mitte', farbe: c ?? ((v - min) / (max - min || 1) < 0.5 ? 'papier' : 'tinte'), gewicht: 600, max: f.s * breite }); } }
   /** Gelber Rahmen um n x m Pixel, Mitte im Pixel (px, py). Zeigt, worum es gerade geht */
   rahmen(f, px, py, n = 1, { m = n, farbe: c = 'frage', dick = 3.5, strich = false, aussen = 0 } = {}) {
     const { g, u } = this, x = (f.x + (px - (n - 1) / 2) * f.s - aussen) * u, y = (f.y + (py - (m - 1) / 2) * f.s - aussen) * u, b = (n * f.s + 2 * aussen) * u, h = (m * f.s + 2 * aussen) * u;
@@ -161,11 +168,16 @@ export class Papier {
    * stufen: Zahl der Schichten zwischen von und bis; ton(t): Grau je Höhe 0..1
    */
   schichten(bild, { stufen = 8, von = 0, bis = 1, ton = (t) => 0.3 + 0.66 * t, rand = 0.18, hebung = 0.09, ...o }) {
-    const { g, u } = this, f = this.leer(bild.b, bild.h, { ...o, rand, hebung }); g.save(); g.beginPath(); g.rect(f.x * u, f.y * u, f.b * u, f.h * u); g.clip();
-    const c = (t) => { const v = grau(ton(t)); return `rgb(${v - 2},${v},${v - 1})`; }; g.fillStyle = c(0); g.fillRect(f.x * u, f.y * u, f.b * u, f.h * u);
-    let q = SCHICHTEN.get(bild.d); const schl = `${stufen}|${von}|${bis}`; if (q?.schl !== schl) { q = { schl, l: Array.from({ length: stufen - 1 }, (_, i) => hoehenlinie(vergroessert(bild), von + (bis - von) * (i + 1) / stufen)) }; SCHICHTEN.set(bild.d, q); }
-    q.l.forEach((zuege, i) => { g.save(); this._schatten(0.07); g.fillStyle = c((i + 1) / (stufen - 1)); g.fill(this._pfad(zuege, (f.x - 0.5 * f.s) * u, (f.y - 0.5 * f.s) * u, f.s * u), 'evenodd'); g.restore(); });
-    g.restore(); return f;
+    const { g, u, dpr } = this, f = this.leer(bild.b, bild.h, { ...o, rand, hebung }), c = (t) => { const v = grau(ton(t)); return `rgb(${v - 2},${v},${v - 1})`; };
+    let q = SCHICHTEN.get(bild.d); const schl = `${stufen}|${von}|${bis}`; if (q?.schl !== schl) { const w = vergroessert(bild); q = { schl, l: Array.from({ length: stufen - 1 }, (_, i) => hoehenlinie(w, von + (bis - von) * (i + 1) / stufen)) }; SCHICHTEN.set(bild.d, q); }
+    // Schatten sind teuer: einmal auf ein eigenes Blatt zeichnen, danach nur noch auflegen
+    const S = f.s * u * dpr, B = Math.max(1, Math.round(bild.b * S)), H = Math.max(1, Math.round(bild.h * S)), art = `${B}|${H}|${u * dpr}|${c(0)}|${c(0.5)}|${c(1)}`;
+    if (q.art !== art) {
+      const blatt = document.createElement('canvas'); blatt.width = B; blatt.height = H; const k = blatt.getContext('2d'); k.fillStyle = c(0); k.fillRect(0, 0, B, H);
+      this.g = k; try { q.l.forEach((zuege, i) => { k.save(); this._schatten(0.07); k.fillStyle = c((i + 1) / (stufen - 1)); k.fill(this._pfad(zuege, -0.5 * S, -0.5 * S, S), 'evenodd'); k.restore(); }); } finally { this.g = g; }
+      q.art = art; q.blatt = blatt;
+    }
+    g.drawImage(q.blatt, f.x * u, f.y * u, f.b * u, f.h * u); return f;
   }
 
   /* ---------- Linien und Text ---------- */
@@ -191,8 +203,8 @@ export class Papier {
     this.rechteck(x - b / 2, y - h / 2, b, h, { farbe: c, hebung: 0.07 }); this.text(t, x, y + px * 0.35 / this.u, { px, an: 'mitte', farbe: schrift ?? (c === 'papier' || c === 'frage' || c === 'karton' ? 'tinte' : 'papier'), gewicht });
   }
 
-  /** Zeichenerklärung in einer Zeile: [[farbe, text], ...]. Gibt die rechte Kante zurück */
-  legende(liste, x, y, { px = 13.5, farbe: c = 'papier' } = {}) { for (const [f, t] of liste) { const k = 12 / this.u; this.rechteck(x, y - k + 1 / this.u, k, k, { farbe: f, hebung: 0 }); x += k + 7 / this.u; x += this.text(t, x, y, { px, farbe: c }) + 18 / this.u; } return x; }
+  /** Zeichenerklärung in einer Zeile: [[farbe, text], ...]. Rückt nach links, wenn sie sonst von der Matte liefe. Gibt die rechte Kante zurück */
+  legende(liste, x, y, { px = 13.5, farbe: c = 'papier' } = {}) { const lang = liste.reduce((s, [, t]) => s + this.textbreite(t, px) + 37 / this.u, -18 / this.u); x = Math.max(0.1, Math.min(x, this.B - 0.1 - lang)); for (const [f, t] of liste) { const k = 12 / this.u; this.rechteck(x, y - k + 1 / this.u, k, k, { farbe: f, hebung: 0 }); x += k + 7 / this.u; x += this.text(t, x, y, { px, farbe: c }) + 18 / this.u; } return x; }
 
   /* ---------- Diagramme ---------- */
   /**

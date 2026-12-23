@@ -28,7 +28,7 @@ function dice(r, hell, rau) {
 /** Eine ganze Karte messen, je Feld ein Bild. Zahl = Dice in Hundertsteln, zwei Ziffern zur Basis 36 */
 export const messeKarte = (rau) => Array.from({ length: NH * NR }, (_, i) => Math.round(100 * dice(RADIUS(i), HELL(i), rau)).toString(36).padStart(2, '0')).join('');
 // Vorab mit messeKarte gemessen, für Rauschen 0 bis 0,35 in Schritten von 0,05: Live dauert eine Karte mehrere Sekunden. Nach neuem Lernen der Netze neu erzeugen
-const GEMESSEN = [
+export const GEMESSEN = [
   '2q2s2s2s2s2s2s2s2s202q2r2r2r2s2s2s2s2q2r2r2s2s2s2s2s2s2j2r2s2s2s2s2s2s2s2i2r2r2r2r2s2s2s2s262q2r2r2r2s2s2s2r1u2q2r2r2r2r2r2r2r1m2p2q2r2r2r2r2r2r1c2k2p2q2q2q2q2q2q0h292l2l2m2m2m2n2m001f272e2f2e2f2e2e',
   '2q2r2r2s2s2s2s2s2s212q2r2r2r2r2s2s2r2p2r2r2r2s2s2s2s2s2h2q2r2r2r2s2s2r2s2h2q2r2r2r2s2s2s2r262p2q2r2r2r2r2r2r1w2o2q2q2q2r2r2r2r1o2m2p2q2q2q2q2q2q1g2i2o2p2p2p2q2q2p0n272j2k2k2l2l2l2l011h252b2a2c2c2b2b',
   '2n2p2q2r2r2r2r2r2r212o2q2q2r2r2r2r2r2n2q2q2r2r2r2r2s2s2d2p2q2q2q2r2r2r2q2b2o2p2q2q2r2r2r2r242n2p2p2p2p2p2q2q1r2m2o2p2p2q2q2r2r1i2g2n2o2p2p2p2p2p1i2e2m2m2n2o2o2o2o0q232e2g2h2i2j2j2j0d1i21282626272828',

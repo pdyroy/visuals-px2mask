@@ -98,6 +98,9 @@ Lies `src/papier.js` ganz, über jeder Methode steht, was sie tut. Kurz:
 ```
 KAPITEL=<id> node --test tests/kapitel.test.mjs
 node tests/sprache.mjs <id>
+node tests/schrift.mjs <id>          # alle Größen: Schrift ab 12 Punkten, nichts außerhalb, nichts übereinander
 node tests/bild.mjs <id> <zielordner> [--gross|--breit|--handy|--quer|--mittel] [--schwarz] [--en] [--setze=regler:wert,regler:wert] [--demo=sekunden] [--antwort=0] [--zeit=sekunden] [--name=zusatz]
 ```
 Das Bild wirklich ansehen: groß, `--handy`, `--quer`, `--schwarz`, `--en`, dazu beide Enden der Regler und das Ende jedes Vorführschritts.
+
+Tempo: Weiche Schatten auf großen Flächen sind das Teuerste. Große farbige Flächen mit `hebung: 0` zeichnen und nur kleine Stücke anheben.

@@ -27,7 +27,7 @@ Dann http://localhost:8080 öffnen. Der Ordner lässt sich unverändert auf jede
 - `src/sprache.js` Deutsch und Englisch, hier steht auch der Name
 - `src/kapitel/` ein Modul je Kapitel, Anleitung in `KAPITEL.md`
 - `lernen/` erzeugt die Lernbilder und lernt die Netze (Python mit JAX); zum Benutzen nicht nötig
-- `tests/` Tests mit `npm test`, Bildschirmfotos mit `node tests/bild.mjs`, deutsche Reste im Englischen mit `node tests/sprache.mjs`, Bedienung mit `node tests/bewegung.mjs`
+- `tests/` Tests mit `npm test`, Bildschirmfotos mit `node tests/bild.mjs`, deutsche Reste im Englischen mit `node tests/sprache.mjs`, Bedienung mit `node tests/bewegung.mjs`, Schriftgröße und Überdeckung mit `node tests/schrift.mjs`
 
 ## Anregung
 
