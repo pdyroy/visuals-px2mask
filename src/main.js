@@ -77,7 +77,7 @@ function oberflaeche() {
 }
 function gehe(nr) {
   nr = R.klemm(nr, 0, KAPITEL.length - 1); if (nr === z.nr) return; if (z.demo) endeDemo(false); z.nr = nr; const k = KAPITEL[nr];
-  try { if (location.hash.slice(1) !== k.id) history.pushState(null, '', '#' + k.id); } catch { /* im Rahmen nicht erlaubt */ }
+  try { if (location.hash.slice(1) !== k.id) history[location.hash ? 'pushState' : 'replaceState'](null, '', '#' + k.id); } catch { /* im Rahmen nicht erlaubt */ }
   baueSzene(); oberflaeche(); groesse(); $('bogen').scrollTop = 0; scrollTo(0, 0);
 }
 function groesse() {
